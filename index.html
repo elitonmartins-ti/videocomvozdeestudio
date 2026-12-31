@@ -17,17 +17,17 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-body{min-height:100dvh;display:flex;flex-direction:column}
+body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 button:disabled{opacity:.38;pointer-events:none}
+button:active:not(:disabled){transform:scale(.96)}
 
 /* ---------- topo ---------- */
-header{display:flex;align-items:center;gap:10px;padding:10px 14px;
+header{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:10px 14px;
   padding-top:calc(10px + env(safe-area-inset-top))}
 header img{width:34px;height:34px;border-radius:9px}
-.wordmark{font-size:20px;font-weight:800;letter-spacing:.2px;line-height:1}
+.wordmark{font-size:17px;font-weight:800;letter-spacing:.2px;line-height:1}
 .wordmark .voz{color:var(--salmon)}
-.wordmark{font-size:17px}
 .wordmark small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);
   letter-spacing:.14em;text-transform:uppercase;margin-top:3px}
 header .spacer{flex:1}
@@ -36,74 +36,107 @@ header .spacer{flex:1}
   font-size:13px;font-weight:700}
 #installBtn svg{width:16px;height:16px;stroke:var(--cyan)}
 
-/* ---------- palco do vídeo ---------- */
-#stage{position:relative;margin:2px 12px 0;border-radius:18px;overflow:hidden;
-  background:#000;border:1px solid var(--line);aspect-ratio:9/12;max-height:58dvh;
+/* ---------- palco do vídeo (tela cheia de app, como o RostoNoCanto) ---------- */
+#stage{position:relative;flex:1;min-height:0;background:#000;overflow:hidden;
   display:flex;align-items:center;justify-content:center}
-#stage.hasVideo{aspect-ratio:auto}
-#vid{width:100%;height:auto;max-height:62dvh;object-fit:contain;background:#000;display:none}
+#vid{width:100%;height:100%;object-fit:contain;background:#000;display:none}
 #stage.hasVideo #vid{display:block}
 /* com vídeo carregado, o texto de apresentação some: o vídeo ocupa o quadro
    inteiro, sem nada espremendo ele para a esquerda */
 #stage.hasVideo #emptyState{display:none}
-#emptyState{text-align:center;padding:20px 22px;max-width:420px}
-#emptyState img{width:64px;height:64px;border-radius:16px;margin-bottom:14px}
-#emptyState h1{font-size:21px;margin:0 0 8px;line-height:1.2}
-#emptyState p{color:var(--muted);font-size:14.5px;line-height:1.5;margin:0 0 6px}
+#emptyState{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:flex-start;justify-content:center;text-align:left;
+  /* margem direita larga: texto/botões nunca ficam sob o trilho lateral */
+  padding:24px 92px 24px 22px;
+  background:radial-gradient(70% 45% at 22% 28%,rgba(37,244,238,.18) 0%,transparent 62%),
+    radial-gradient(70% 45% at 80% 38%,rgba(254,44,85,.20) 0%,transparent 62%),#000}
+#emptyState img{width:72px;height:72px;border-radius:18px;margin-bottom:16px}
+#emptyState h1{font-size:22px;margin:0 0 9px;line-height:1.25;max-width:300px}
+#emptyState p{color:var(--muted);font-size:14.5px;line-height:1.55;margin:0 0 6px;max-width:300px}
 #emptyState .priv{color:var(--ok);font-weight:600}
-#pickBtn{margin-top:16px;background:var(--salmon);color:#fff;font-weight:800;
-  font-size:16px;border-radius:14px;padding:14px 20px;width:100%}
-#fileRow{display:none;align-items:center;gap:10px;padding:10px 14px 0}
+#pickBtn{margin-top:18px;background:var(--salmon);color:#fff;font-weight:800;
+  font-size:16px;border-radius:999px;padding:15px 26px}
+
+/* ---------- trilho lateral (padrão RostoNoCanto) ---------- */
+#rail{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:5;
+  display:flex;flex-direction:column;gap:14px;align-items:center;transition:opacity .25s}
+body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
+.railbtn{display:flex;flex-direction:column;align-items:center;gap:3px;
+  color:#fff;font-size:10.5px;font-weight:600;padding:0;min-width:52px}
+.railbtn .circ{width:48px;height:48px;border-radius:50%;
+  background:rgba(18,18,18,.45);display:flex;align-items:center;justify-content:center}
+.railbtn svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+.railbtn.on{color:var(--salmon)}
+.railbtn:active .circ{transform:scale(.92)}
+
+/* ---------- base: transporte + A/B + medidor + ação principal ---------- */
+#dock{flex:0 0 auto;padding:8px 14px calc(14px + env(safe-area-inset-bottom));
+  background:linear-gradient(0deg,rgba(0,0,0,.92),#000);transition:opacity .25s}
+#fileRow{display:none;align-items:center;gap:10px;padding:2px 0 0}
 #fileRow.on{display:flex}
 #fileName{flex:1;font-size:12px;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#changeBtn{flex:0 0 auto;background:var(--panel2);border:1px solid var(--line);
-  border-radius:999px;padding:8px 12px;font-size:12.5px;font-weight:700}
-
-/* ---------- transporte + A/B + medidor ---------- */
-#transport{display:none;align-items:center;gap:10px;padding:12px 14px 2px}
+#transport{display:none;align-items:center;gap:10px;padding:8px 0 0}
 #transport.on{display:flex}
-#playBtn{width:46px;height:46px;flex:0 0 auto;border-radius:50%;
+#playBtn{width:48px;height:48px;flex:0 0 auto;border-radius:50%;
   background:var(--panel2);border:1px solid var(--line);
   display:flex;align-items:center;justify-content:center}
 #playBtn svg{width:20px;height:20px;fill:var(--txt)}
-#seek{flex:1;accent-color:var(--salmon);height:28px}
+#seek{flex:1;accent-color:var(--salmon);height:28px;min-width:0}
 #timeLbl{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
-#abRow{display:none;align-items:center;gap:10px;padding:8px 14px 0}
+#abRow{display:none;align-items:center;gap:10px;padding:8px 0 0}
 #abRow.on{display:flex}
 #abToggle{display:flex;background:var(--panel);border:1px solid var(--line);
   border-radius:999px;padding:3px;flex:0 0 auto}
 #abToggle button{border-radius:999px;padding:8px 16px;font-size:13.5px;font-weight:700;color:var(--muted)}
 #abToggle button.active{background:#3a3a3c;color:#fff}
 #abToggle button.active.wet{background:var(--salmon);color:#fff}
-#meterWrap{flex:1}
+#meterWrap{flex:1;min-width:0}
 #meterLbl{font-size:10.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
 #meter{height:9px;border-radius:99px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
 #meterFill{height:100%;width:0%;border-radius:99px;background:var(--cyan)}
+#loudRow{display:none;padding:7px 0 0;font-size:12.5px;color:var(--muted)}
+#loudRow.on{display:block}
+#loudRow b{color:var(--cyan);font-variant-numeric:tabular-nums}
+#treatBtn{width:100%;background:var(--salmon);color:#fff;font-weight:800;font-size:17px;
+  border-radius:16px;padding:16px;margin-top:12px}
+#ctaNote{font-size:12px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.45}
 
-/* ---------- presets e ajustes ---------- */
-section{padding:14px 14px 0}
+/* ---------- folha de ajustes/ajuda (padrão RostoNoCanto) ---------- */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:9;opacity:0;
+  pointer-events:none;transition:.25s}
+#scrim.open{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;
+  background:rgba(10,10,10,.6);border-top:1px solid rgba(255,255,255,.28);
+  border-radius:24px 24px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));
+  transform:translateY(105%);transition:transform .3s cubic-bezier(.3,.9,.3,1);
+  max-height:82dvh;overflow-y:auto;box-shadow:0 -12px 40px rgba(0,0,0,.7)}
+#sheet.open{transform:translateY(0)}
+#sheet .grab{width:44px;height:5px;border-radius:4px;background:rgba(255,255,255,.3);
+  margin:2px auto 6px}
+#sheetHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+#sheetHead b{font-size:16px}
+#sheetClose{width:40px;height:40px;border-radius:50%;background:rgba(28,28,28,.78);
+  border:1px solid rgba(255,255,255,.25);font-size:17px;font-weight:700}
+#sheet section{padding:12px 0 0}
 .secTitle{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--muted);margin:0 0 9px}
-#presets{display:flex;flex-wrap:wrap;gap:8px}
-.preset{flex:1 1 42%;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;
-  padding:11px 6px 9px;text-align:center}
+  color:var(--cyan);margin:0 0 9px}
+#presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preset{background:rgba(28,28,28,.78);border:1.5px solid rgba(255,255,255,.22);
+  border-radius:14px;padding:11px 6px 9px;text-align:center}
 .preset b{display:block;font-size:13.5px;line-height:1.25}
 .preset span{display:block;font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3}
 .preset.active{border-color:var(--salmon);background:#261016}
 .preset.active b{color:var(--salmon)}
-#sliders{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 16px 12px}
+#sliders{background:rgba(17,17,17,.72);border:1px solid rgba(255,255,255,.16);
+  border-radius:16px;padding:6px 16px 12px}
 .sliderRow{padding:9px 0 3px;border-bottom:1px solid #232325}
 .sliderRow:last-child{border-bottom:none}
 .sliderRow .lab{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600}
 .sliderRow .lab output{color:var(--cyan);font-variant-numeric:tabular-nums;font-weight:700}
 .sliderRow .hint{font-size:11.5px;color:var(--muted);margin-top:1px}
 .sliderRow input{width:100%;accent-color:var(--salmon);height:30px;margin:0}
-#loudRow{display:none;padding:7px 14px 0;font-size:12.5px;color:var(--muted)}
-#loudRow.on{display:block}
-#loudRow b{color:var(--cyan);font-variant-numeric:tabular-nums}
-#privLine{display:none;padding:6px 14px 0;font-size:11.5px;color:var(--muted);text-align:center}
-#privLine.on{display:block}
 .toggleRow{display:flex;align-items:center;gap:10px;padding:11px 0 9px;border-bottom:1px solid #232325}
 .toggleRow .lab{flex:1;font-size:13.5px;font-weight:600}
 .toggleRow .hint{font-size:11.5px;color:var(--muted);margin-top:1px;font-weight:400}
@@ -114,21 +147,17 @@ section{padding:14px 14px 0}
   border-radius:50%;background:#fff;transition:.2s}
 .switch input:checked + .track{background:var(--salmon)}
 .switch input:checked + .track::after{transform:translateX(21px)}
-#restoreBtn{margin-top:10px;font-size:13px;font-weight:700;color:var(--muted);
-  border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:var(--panel)}
-
-/* ---------- ação principal / ajuda ---------- */
-#ctaWrap{padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
-#treatBtn{width:100%;background:var(--salmon);color:#fff;font-weight:800;font-size:17px;
-  border-radius:16px;padding:16px}
-#ctaNote{font-size:12.5px;color:var(--muted);text-align:center;margin-top:9px;line-height:1.45}
-#help{margin:0 14px;background:var(--panel);border:1px solid var(--line);
+#restoreBtn{margin-top:12px;font-size:13px;font-weight:700;color:#fff;
+  border:1px solid transparent;border-radius:999px;padding:10px 16px;background:var(--salmon)}
+#privLine{display:none;padding:10px 0 0;font-size:11.5px;color:var(--muted);text-align:center}
+#privLine.on{display:block}
+#help{background:rgba(17,17,17,.72);border:1px solid rgba(255,255,255,.16);
   border-radius:16px;padding:13px 16px;font-size:13px;line-height:1.55;color:#e4e4e7}
 #help b{color:var(--cyan)}
 #help p{margin:0 0 7px}#help p:last-child{margin-bottom:0}
 
 /* ---------- progresso / resultado / toast ---------- */
-.overlay{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.96);display:none;
   flex-direction:column;align-items:center;justify-content:center;gap:14px;
   padding:24px;z-index:40;text-align:center}
 .overlay.on{display:flex}
@@ -145,8 +174,9 @@ section{padding:14px 14px 0}
   padding:13px 22px;font-size:15px;display:none}
 #pipBtn.on{display:block}
 #progHint{color:var(--cyan);font-weight:600}
-#resultVideo{max-width:min(420px,92vw);max-height:56dvh;border-radius:16px;background:#000;
+#resultVideo{max-width:min(420px,92vw);max-height:54dvh;border-radius:16px;background:#000;
   border:1px solid var(--line)}
+#shareHint{color:var(--cyan);font-weight:600}
 #resultBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 #shareBtn{background:var(--salmon);color:#fff;font-weight:800;border-radius:999px;padding:13px 22px;font-size:15px}
 #downloadBtn{background:var(--panel2);border:1.5px solid var(--line);font-weight:800;
@@ -179,11 +209,17 @@ section{padding:14px 14px 0}
     <p class="priv">Tudo roda no seu celular. Nenhum vídeo é enviado para servidor.</p>
     <button id="pickBtn" type="button">Escolher vídeo</button>
   </div>
+  <div id="rail">
+    <button class="railbtn" id="railVideoBtn" type="button" title="Escolher ou trocar o vídeo"><span class="circ"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3z"/></svg></span><span id="railVideoLbl">Vídeo</span></button>
+    <button class="railbtn" id="railPresetBtn" type="button" title="Presets de voz"><span class="circ"><svg viewBox="0 0 24 24"><path d="M4 10v4M8.5 7v10M13 4v16M17.5 8v8M21 11v2"/></svg></span>Preset</button>
+    <button class="railbtn" id="railGearBtn" type="button" title="Ajustes finos"><span class="circ"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09a1.7 1.7 0 00-1-1.55 1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09a1.7 1.7 0 001.55-1 1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06a1.7 1.7 0 001.87.34h.01a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.55h.01a1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06a1.7 1.7 0 00-.34 1.87v.01a1.7 1.7 0 001.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg></span>Ajustes</button>
+    <button class="railbtn" id="railHelpBtn" type="button" title="Dicas e ajuda"><span class="circ"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3A2.6 2.6 0 1112 12.6V14"/><path d="M12 17.2h.01"/></svg></span>Ajuda</button>
+  </div>
 </div>
 
+<div id="dock">
 <div id="fileRow">
   <div id="fileName"></div>
-  <button id="changeBtn" type="button">Trocar vídeo</button>
 </div>
 <input id="fileInput" type="file" accept="video/*" hidden>
 
@@ -204,9 +240,22 @@ section{padding:14px 14px 0}
   </div>
 </div>
 <div id="loudRow"></div>
-<div id="privLine">Tudo roda no seu celular — nenhum vídeo é enviado para servidor.</div>
 
-<section>
+
+
+
+
+  <button id="treatBtn" type="button" disabled>Tratar e salvar vídeo</button>
+  <div id="ctaNote">Escolha um vídeo para começar. Preset, ajustes e dicas ficam no trilho lateral, sobre o vídeo.</div>
+</div>
+
+
+
+<div id="scrim"></div>
+<div id="sheet" role="dialog" aria-label="Ajustes e ajuda">
+  <div class="grab"></div>
+  <div id="sheetHead"><b>Ajustes da voz</b><button id="sheetClose" type="button" aria-label="Fechar ajustes">✕</button></div>
+<section id="presetSection">
   <p class="secTitle">Preset</p>
   <div id="presets">
     <button class="preset" type="button" data-preset="estudio"><b>Estúdio aveludado</b><span>grave presente, voz limpa</span></button>
@@ -215,8 +264,7 @@ section{padding:14px 14px 0}
     <button class="preset" type="button" data-preset="recuperacao"><b>Recuperação suave</b><span>vídeo antigo, voz áspera</span></button>
   </div>
 </section>
-
-<section>
+<section id="fineSection">
   <p class="secTitle">Ajustes finos</p>
   <div id="sliders">
     <div class="toggleRow">
@@ -257,12 +305,9 @@ section{padding:14px 14px 0}
   </div>
   <button id="restoreBtn" type="button">Restaurar padrão</button>
 </section>
-
-<div id="ctaWrap">
-  <button id="treatBtn" type="button" disabled>Tratar e salvar vídeo</button>
-  <div id="ctaNote">Escolha um vídeo para começar. O tratamento é rápido e dá para usar outros apps enquanto ele acontece, sem reduzir a qualidade.</div>
-</div>
-
+<div id="privLine">Tudo roda no seu celular — nenhum vídeo é enviado para servidor.</div>
+<section id="helpSection">
+  <p class="secTitle">Dicas e ajuda</p>
 <div id="help">
   <p><b>Dica da lapela:</b> grave com o <b>antirruído da lapela desligado</b> e deixe o app limpar. É o que dá o melhor resultado.</p>
   <p>O app melhora muito o que já foi gravado — tira estouro, chiado e fundo — mas não recupera o que o antirruído da lapela já apagou da voz. Por isso, da próxima gravação em diante: antirruído desligado, lapela mais baixa no peito (15–20 cm da boca) e tratamento aqui.</p>
@@ -271,8 +316,10 @@ section{padding:14px 14px 0}
   <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
   <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
   <p><b>Vídeo longo:</b> o app tenta primeiro o <b>caminho rápido</b>: copia a imagem do vídeo sem reencodar (qualidade idêntica, bit a bit) e trata só o áudio, fora do tempo real — costuma terminar bem antes da duração do vídeo, e você pode usar outros apps enquanto isso, sem janelinha. Ele avisa com notificação e vibração quando terminar. O que não pode é <b>fechar o app</b>: se fechar, o Android encerra o processo e o tratamento se perde; bloquear a tela por muito tempo também pode fazer o Android pausar ou encerrar o app. Se o arquivo não servir para o caminho rápido (formato/codec diferente), o app cai sozinho para o caminho tradicional em tempo real, com a <b>Janelinha flutuante</b> para usar outros apps — nesse caminho, fechar a janelinha ou bloquear a tela pausa o tratamento sem estragar o arquivo, e ele continua de onde parou ao voltar. Nos dois caminhos a qualidade é a mesma: nada é reduzido para acelerar.</p>
+  <p><b>Compartilhar:</b> o Chrome só compartilha arquivo de até <b>50 MB</b> direto do app (limite do navegador, não do tratamento). Vídeo tratado maior que isso: toque em <b>Baixar</b> e compartilhe da galeria/Downloads, ou suba direto no TikTok pelo arquivo baixado — a qualidade é a mesma.</p>
 </div>
-<div style="height:26px"></div>
+</section>
+</div>
 
 <div class="overlay" id="progressOverlay">
   <h2>Tratando a voz…</h2>
@@ -288,6 +335,7 @@ section{padding:14px 14px 0}
   <h2>Vídeo tratado pronto</h2>
   <video id="resultVideo" controls playsinline></video>
   <p id="resultInfo"></p>
+  <p id="shareHint"></p>
   <div id="resultBtns">
     <button id="shareBtn" type="button">Compartilhar</button>
     <button id="downloadBtn" type="button">Baixar</button>
@@ -1013,10 +1061,38 @@ async function measureBySampling(token){
   updateLoudRow(); applyAudioParams();
 }
 
+
+/* ---------------- folha de ajustes/ajuda + trilho lateral ----------------
+   Mesmo espírito do RostoNoCanto: ações principais no trilho sobre o
+   vídeo; presets, ajustes finos, dicas e ajuda escondidos na folha que
+   sobe de baixo (fundo translúcido escuro, sem blur). Mudanças na folha
+   valem ao vivo na prévia, como antes. */
+function openSheet(sectionId){
+  $('sheet').classList.add('open'); $('scrim').classList.add('open');
+  document.body.classList.add('sheet-open');
+  $('railGearBtn').classList.add('on');
+  if(sectionId) setTimeout(()=>{
+    const el=$(sectionId);
+    if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+  },80);
+  else $('sheet').scrollTop=0;
+}
+function closeSheet(){
+  $('sheet').classList.remove('open'); $('scrim').classList.remove('open');
+  document.body.classList.remove('sheet-open');
+  $('railGearBtn').classList.remove('on');
+}
+$('railPresetBtn').onclick=()=>openSheet('presetSection');
+$('railGearBtn').onclick=()=>openSheet('fineSection');
+$('railHelpBtn').onclick=()=>openSheet('helpSection');
+$('sheetClose').onclick=closeSheet;
+$('scrim').onclick=closeSheet;
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
+
 /* ---------------- escolher / trocar vídeo ---------------- */
 let fileUrl=null, hasVideo=false, videoName='';
 $('pickBtn').onclick=()=>fileInput.click();
-$('changeBtn').onclick=()=>{ if(!exporting) fileInput.click(); };
+$('railVideoBtn').onclick=()=>{ if(!exporting) fileInput.click(); };
 fileInput.addEventListener('change',()=>{
   const f=fileInput.files&&fileInput.files[0];
   fileInput.value='';
@@ -1041,6 +1117,7 @@ vid.addEventListener('loadedmetadata',async()=>{
   $('transport').classList.add('on'); $('abRow').classList.add('on');
   $('fileRow').classList.add('on'); $('privLine').classList.add('on');
   $('treatBtn').disabled=false;
+  $('railVideoLbl').textContent='Trocar';
   $('ctaNote').textContent='Vídeo de '+fmtTime(vid.duration)+
     ': o tratamento tenta o caminho rápido (imagem copiada sem perda, só o áudio tratado) e dá para usar outros apps enquanto isso. Nada sai do celular.';
   updateTransport(); updateLoudRow();
@@ -1253,6 +1330,7 @@ $('pipBtn').onclick=async()=>{
 
 $('treatBtn').onclick=async()=>{
   if(exporting||!hasVideo) return;
+  closeSheet();
   // permissão de notificação pedida no gesto; negar não impede o tratamento
   if('Notification' in window&&Notification.permission==='default')
     Notification.requestPermission().catch(()=>{});
@@ -1446,6 +1524,23 @@ function showResult(blob,ext,durMs,label){
     (cfg.normalize&&loud.state==='ready'
       ? ' • volume ≈ '+Math.round(loud.treatedLufs+loud.normGainDb+
           20*Math.log10(cfg.volume/100))+' LUFS' : '');
+  // limite do Chrome para compartilhar arquivo direto do app: 50 MiB no
+  // total (kMaxSharedFileBytes no Chromium). O canShare NÃO avisa disso:
+  // ele diz que pode e o share() recusa com NotAllowedError — foi o que
+  // aconteceu com o vídeo tratado de 128,6 MB. Acima do limite, o botão
+  // principal vira "Baixar p/ compartilhar" e a tela explica o caminho,
+  // sem erro e sem reduzir a qualidade.
+  const decision=shareDecision({hasShare:!!navigator.share,
+    canShareFiles:!!(navigator.canShare&&navigator.canShare({files:[resultFile]})),
+    size:resultFile.size});
+  $('shareBtn').textContent=decision==='too-large'
+    ?'Baixar p/ compartilhar':'Compartilhar';
+  $('shareHint').textContent=decision==='too-large'
+    ?'Este vídeo tem '+(resultBlob.size/1048576).toFixed(0)+' MB e o Chrome só '+
+     'compartilha arquivo de até 50 MB direto do app. Toque em Baixar e '+
+     'compartilhe da galeria/Downloads (ou suba no TikTok pelo arquivo '+
+     'baixado) — a qualidade continua a mesma.'
+    :'';
   $('resultOverlay').classList.add('on');
   if(navigator.vibrate) navigator.vibrate([180,90,180]);
   if(document.visibilityState!=='visible')
@@ -1453,18 +1548,48 @@ function showResult(blob,ext,durMs,label){
       resultName+' está pronto para compartilhar ou baixar.',
       'voz-de-estudio-pronto');
 }
+// compartilhar-inicio
+// O Chromium recusa compartilhar arquivo acima de 50 MiB no total
+// (kMaxSharedFileBytes = 50*1024*1024 no navigator_share.cc), e o
+// canShare() não confere tamanho: retorna true e o share() rejeita com
+// NotAllowedError. Por isso a decisão confere o tamanho ANTES, no clique,
+// sem nenhum await entre o toque e o navigator.share (ativação transitória).
+const SHARE_MAX_BYTES=50*1024*1024;
+function shareDecision(o){
+  if(!o||!o.size) return 'no-file';
+  if(o.size>SHARE_MAX_BYTES) return 'too-large';
+  if(!o.hasShare||!o.canShareFiles) return 'unsupported';
+  return 'share';
+}
+// compartilhar-fim
 $('shareBtn').onclick=()=>{
   if(!resultFile) return;
-  // chamada direta no clique, com o arquivo já pronto (exigência do Android)
-  if(navigator.canShare&&navigator.canShare({files:[resultFile]})){
-    navigator.share({files:[resultFile],title:'Vídeo com Voz de Estúdio',
-      text:'Vídeo com a voz tratada no Vídeo com Voz de Estúdio'})
-      .catch(e=>{ if(e.name!=='AbortError')
-        toast('Não abriu o compartilhamento ('+e.name+'). Use o botão Baixar.'); });
-  }else{
+  const decision=shareDecision({hasShare:!!navigator.share,
+    canShareFiles:!!(navigator.canShare&&navigator.canShare({files:[resultFile]})),
+    size:resultFile.size});
+  if(decision==='too-large'){
+    // acima do limite do Chrome: baixar é o caminho que funciona, e o
+    // arquivo baixado compartilha normalmente da galeria/Downloads
+    toast('Vídeo grande para compartilhar direto do app (limite do Chrome: 50 MB). Salvando em Downloads para compartilhar de lá.');
+    downloadResult();
+    return;
+  }
+  if(decision!=='share'){
     toast('Este navegador não compartilha arquivo; salvando em Downloads.');
     downloadResult();
+    return;
   }
+  // chamada direta no clique, arquivo já preparado na tela de resultado e
+  // MIME base sem codecs: nada de await antes, senão o Android perde a
+  // ativação do toque e recusa com NotAllowedError
+  navigator.share({files:[resultFile],title:'Vídeo com Voz de Estúdio'})
+    .catch(e=>{
+      if(e.name==='AbortError') return; // ele fechou a folha: não é erro
+      if(e.name==='NotAllowedError')
+        toast('O compartilhamento não abriu. Toque em Compartilhar de novo ou use o botão Baixar.');
+      else
+        toast('Não abriu o compartilhamento ('+e.name+'). Use o botão Baixar.');
+    });
 };
 function downloadResult(){
   if(!resultUrl) return;

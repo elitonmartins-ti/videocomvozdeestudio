@@ -1,4 +1,4 @@
-# Vídeo com Voz de Estúdio v6
+# Vídeo com Voz de Estúdio v7
 
 Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem
 estourar) e salve o vídeo pronto para postar.
@@ -28,8 +28,11 @@ repositório público fica visível.
 
 1. **Escolher vídeo** já editado.
 2. Play e compare **Original × Tratado** (alterna na hora, sem reiniciar).
-3. Preset: **Estúdio aveludado** (padrão), **Limpeza forte**, **Natural
-   leve** ou **Recuperação suave** (vídeo antigo, voz áspera); ajuste
+3. No **trilho lateral** sobre o vídeo ficam **Vídeo/Trocar**, **Preset**,
+   **Ajustes** e **Ajuda**; presets, ajustes finos e dicas abrem numa folha
+   que sobe de baixo e fecha no ✕ ou tocando fora. Preset: **Estúdio
+   aveludado** (padrão), **Limpeza forte**, **Natural leve** ou
+   **Recuperação suave** (vídeo antigo, voz áspera); ajuste
    intensidade, grave, clareza, suavizar aspereza, redução de ruído e volume.
    O **volume é normalizado automaticamente** para ≈ −14 LUFS (padrão
    TikTok/YouTube): todo vídeo sai no mesmo volume percebido, sem estourar.
@@ -46,6 +49,11 @@ repositório público fica visível.
    caminho rápido, o app trata do jeito tradicional, em tempo real, com
    a **Janelinha flutuante** para usar outros apps.
 5. **Compartilhar** (direto para o TikTok) ou **Baixar** para Downloads.
+   Atenção: o Chrome só compartilha arquivo de até **50 MB** direto do app
+   (limite do navegador). Vídeo tratado maior que isso, o app avisa na tela
+   e o botão vira **Baixar p/ compartilhar**: baixe e compartilhe da
+   galeria/Downloads, ou suba no TikTok pelo arquivo baixado — a qualidade
+   é a mesma.
 
 ## Privacidade
 
@@ -92,6 +100,6 @@ servidor. Sem login, sem conta, sem rastreamento.
 
 - `index.html` — o app inteiro (interface + lógica + cadeia de áudio).
 - `manifest.webmanifest` + `sw.js` — instalação como app e uso offline
-  (cache `videocomvozdeestudio-v6`).
+  (cache `videocomvozdeestudio-v7`).
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones do app.
 - `logo.svg` / `logo.png` — logotipo/símbolo (vetor e imagem).

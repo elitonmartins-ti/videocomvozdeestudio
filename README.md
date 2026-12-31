@@ -164,3 +164,25 @@ lerem o tempo certo.
   a tela por muito tempo pode fazer o Android congelar/matar a página;
   o tempo do caminho rápido depende do aparelho (cópia de imagem tende a
   ser bem mais rápida que o tempo real, sem promessa de número).
+
+- **v7** — **cara de app + compartilhar corrigido** (pedido dele após testar
+  a v6: vídeo de 8:01 tratado bem mais rápido, mas o Compartilhar falhou
+  com `NotAllowedError` num arquivo de 128,6 MB). Causa: o Chromium recusa
+  compartilhar arquivo acima de **50 MiB** no total
+  (`kMaxSharedFileBytes` no `navigator_share.cc`) e o `canShare()` não
+  confere tamanho — diz que pode e o `share()` recusa. Correção: decisão
+  de compartilhar confere o tamanho antes, no clique, sem `await` antes do
+  `navigator.share` (arquivo já preparado na tela de resultado, MIME base
+  sem codecs, `AbortError` tratado como cancelamento, não erro); acima de
+  50 MB o botão principal vira **Baixar p/ compartilhar**, a tela explica o
+  limite do Chrome e o caminho é baixar e compartilhar da galeria/Downloads,
+  sem reduzir qualidade. Layout no espírito do RostoNoCanto: vídeo em tela
+  cheia, **trilho lateral** sobre o vídeo (Vídeo/Trocar, Preset, Ajustes,
+  Ajuda — ícone + rótulo, alvo de 48px, ativo salmão), presets/ajustes
+  finos/dicas escondidos numa **folha** que sobe de baixo (fundo
+  translúcido escuro sem blur, fecha no ✕, no toque fora ou no Esc;
+  mudanças valem ao vivo na prévia), transporte/A/B/medidor/leitura LUFS e
+  o botão **Tratar e salvar vídeo** sempre visíveis na base. Cadeia de
+  áudio, preset nos números dele (70/75/55/65/45/100), loudness/amostragem,
+  caminho rápido e fallback intactos; configurações salvas preservadas.
+  Cache `videocomvozdeestudio-v7`.
