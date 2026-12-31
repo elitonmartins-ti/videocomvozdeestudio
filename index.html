@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121016">
+<title>VozStudio — voz de estúdio no seu vídeo</title>
+<meta name="description" content="Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem estourar) e salve o vídeo pronto. Tudo no próprio celular, sem enviar nada para servidor.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#121016; --panel:#1b1822; --panel2:#241f30; --line:#332c44;
+  --txt:#f4f1fa; --muted:#a79fc0; --amber:#ffb340; --violet:#8b6cff;
+  --amber-dim:#8a5a14; --ok:#3ddc97; --bad:#ff5c6c;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100dvh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+button:disabled{opacity:.38;pointer-events:none}
+
+/* ---------- topo ---------- */
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;
+  padding-top:calc(10px + env(safe-area-inset-top))}
+header img{width:34px;height:34px;border-radius:9px}
+.wordmark{font-size:20px;font-weight:800;letter-spacing:.2px;line-height:1}
+.wordmark .voz{color:var(--amber)}
+.wordmark small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);
+  letter-spacing:.14em;text-transform:uppercase;margin-top:3px}
+header .spacer{flex:1}
+#installBtn{display:none;align-items:center;gap:6px;background:var(--panel2);
+  border:1px solid var(--line);border-radius:999px;padding:8px 13px;
+  font-size:13px;font-weight:700}
+#installBtn svg{width:16px;height:16px;stroke:var(--amber)}
+
+/* ---------- palco do vídeo ---------- */
+#stage{position:relative;margin:2px 12px 0;border-radius:18px;overflow:hidden;
+  background:#000;border:1px solid var(--line);aspect-ratio:9/12;max-height:52dvh;
+  display:flex;align-items:center;justify-content:center}
+#stage.hasVideo{aspect-ratio:auto}
+#vid{width:100%;height:100%;max-height:52dvh;object-fit:contain;background:#000;display:none}
+#stage.hasVideo #vid{display:block}
+#emptyState{text-align:left;padding:26px 24px;max-width:420px}
+#emptyState img{width:64px;height:64px;border-radius:16px;margin-bottom:14px}
+#emptyState h1{font-size:23px;margin:0 0 8px;line-height:1.2}
+#emptyState p{color:var(--muted);font-size:14.5px;line-height:1.5;margin:0 0 6px}
+#emptyState .priv{color:var(--ok);font-weight:600}
+#pickBtn{margin-top:16px;background:var(--amber);color:#241703;font-weight:800;
+  font-size:16px;border-radius:14px;padding:14px 20px;width:100%}
+#fileName{position:absolute;left:10px;right:10px;bottom:10px;display:none;
+  background:rgba(10,8,16,.72);border:1px solid rgba(255,255,255,.14);
+  border-radius:10px;padding:7px 10px;font-size:12px;color:#e8e2f5;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage.hasVideo #fileName{display:block}
+#changeBtn{position:absolute;top:10px;right:10px;display:none;
+  background:rgba(10,8,16,.72);border:1px solid rgba(255,255,255,.18);
+  border-radius:999px;padding:8px 12px;font-size:12.5px;font-weight:700}
+#stage.hasVideo #changeBtn{display:block}
+
+/* ---------- transporte + A/B + medidor ---------- */
+#transport{display:none;align-items:center;gap:10px;padding:12px 14px 2px}
+#transport.on{display:flex}
+#playBtn{width:46px;height:46px;flex:0 0 auto;border-radius:50%;
+  background:var(--panel2);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center}
+#playBtn svg{width:20px;height:20px;fill:var(--txt)}
+#seek{flex:1;accent-color:var(--amber);height:28px}
+#timeLbl{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
+#abRow{display:none;align-items:center;gap:10px;padding:8px 14px 0}
+#abRow.on{display:flex}
+#abToggle{display:flex;background:var(--panel);border:1px solid var(--line);
+  border-radius:999px;padding:3px;flex:0 0 auto}
+#abToggle button{border-radius:999px;padding:8px 16px;font-size:13.5px;font-weight:700;color:var(--muted)}
+#abToggle button.active{background:var(--amber);color:#241703}
+#abToggle button.active.wet{background:var(--violet);color:#fff}
+#meterWrap{flex:1}
+#meterLbl{font-size:10.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+#meter{height:9px;border-radius:99px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+#meterFill{height:100%;width:0%;border-radius:99px;
+  background:linear-gradient(90deg,var(--ok) 55%,var(--amber) 82%,var(--bad) 97%)}
+
+/* ---------- presets e ajustes ---------- */
+section{padding:14px 14px 0}
+.secTitle{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 9px}
+#presets{display:flex;gap:8px}
+.preset{flex:1;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;
+  padding:11px 6px 9px;text-align:center}
+.preset b{display:block;font-size:13.5px;line-height:1.25}
+.preset span{display:block;font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3}
+.preset.active{border-color:var(--amber);background:#2a2113}
+.preset.active b{color:var(--amber)}
+#sliders{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 16px 12px}
+.sliderRow{padding:9px 0 3px;border-bottom:1px solid #262032}
+.sliderRow:last-child{border-bottom:none}
+.sliderRow .lab{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600}
+.sliderRow .lab output{color:var(--amber);font-variant-numeric:tabular-nums;font-weight:700}
+.sliderRow .hint{font-size:11.5px;color:var(--muted);margin-top:1px}
+.sliderRow input{width:100%;accent-color:var(--amber);height:30px;margin:0}
+#restoreBtn{margin-top:10px;font-size:13px;font-weight:700;color:var(--muted);
+  border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:var(--panel)}
+
+/* ---------- ação principal / ajuda ---------- */
+#ctaWrap{padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+#treatBtn{width:100%;background:var(--amber);color:#241703;font-weight:800;font-size:17px;
+  border-radius:16px;padding:16px}
+#ctaNote{font-size:12.5px;color:var(--muted);text-align:center;margin-top:9px;line-height:1.45}
+#help{margin:0 14px;background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;padding:13px 16px;font-size:13px;line-height:1.55;color:#d9d3ea}
+#help b{color:var(--amber)}
+#help p{margin:0 0 7px}#help p:last-child{margin-bottom:0}
+
+/* ---------- progresso / resultado / toast ---------- */
+.overlay{position:fixed;inset:0;background:rgba(8,6,13,.9);display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:24px;z-index:40;text-align:center}
+.overlay.on{display:flex}
+.overlay h2{margin:0;font-size:20px}
+.overlay p{color:var(--muted);font-size:13.5px;line-height:1.5;margin:0;max-width:380px}
+#progBar{width:min(420px,88vw);height:12px;border-radius:99px;background:var(--panel2);
+  border:1px solid var(--line);overflow:hidden}
+#progFill{height:100%;width:0%;background:linear-gradient(90deg,var(--violet),var(--amber));
+  transition:width .25s linear}
+#progPct{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.ghostBtn{border:1.5px solid var(--line);border-radius:999px;padding:11px 20px;
+  font-weight:700;background:var(--panel)}
+#resultVideo{max-width:min(420px,92vw);max-height:56dvh;border-radius:16px;background:#000;
+  border:1px solid var(--line)}
+#resultBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#shareBtn{background:var(--amber);color:#241703;font-weight:800;border-radius:999px;padding:13px 22px;font-size:15px}
+#downloadBtn{background:var(--panel2);border:1.5px solid var(--line);font-weight:800;
+  border-radius:999px;padding:13px 22px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(20px);background:#2c2540;color:var(--txt);
+  border:1px solid var(--line);border-radius:12px;padding:11px 16px;font-size:13.5px;
+  opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+
+<header>
+  <img src="logo.svg" alt="">
+  <div class="wordmark"><span class="voz">Voz</span>Studio<small>voz de estúdio</small></div>
+  <div class="spacer"></div>
+  <button id="installBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/></svg>
+    Instalar app
+  </button>
+</header>
+
+<div id="stage">
+  <video id="vid" playsinline preload="auto"></video>
+  <div id="emptyState">
+    <img src="logo.svg" alt="">
+    <h1>Seu vídeo editado, com voz de estúdio.</h1>
+    <p>Escolha o vídeo pronto: o VozStudio limpa o ruído, tira o estourado e o robotizado, dá aquele grave aveludado e devolve o vídeo tratado.</p>
+    <p class="priv">Tudo roda no seu celular. Nenhum vídeo é enviado para servidor.</p>
+    <button id="pickBtn" type="button">Escolher vídeo</button>
+  </div>
+  <button id="changeBtn" type="button">Trocar vídeo</button>
+  <div id="fileName"></div>
+</div>
+<input id="fileInput" type="file" accept="video/*" hidden>
+
+<div id="transport">
+  <button id="playBtn" type="button" aria-label="Tocar ou pausar"></button>
+  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posição do vídeo">
+  <div id="timeLbl">0:00 / 0:00</div>
+</div>
+
+<div id="abRow">
+  <div id="abToggle" role="group" aria-label="Comparar áudio original e tratado">
+    <button id="abOriginal" type="button">Original</button>
+    <button id="abTreated" type="button" class="wet active">Tratado</button>
+  </div>
+  <div id="meterWrap">
+    <div id="meterLbl">Nível do áudio</div>
+    <div id="meter"><div id="meterFill"></div></div>
+  </div>
+</div>
+
+<section>
+  <p class="secTitle">Preset</p>
+  <div id="presets">
+    <button class="preset" type="button" data-preset="estudio"><b>Estúdio aveludado</b><span>grave presente, voz limpa</span></button>
+    <button class="preset" type="button" data-preset="limpeza"><b>Limpeza forte</b><span>ruído e robotizado</span></button>
+    <button class="preset" type="button" data-preset="natural"><b>Natural leve</b><span>só um polimento</span></button>
+  </div>
+</section>
+
+<section>
+  <p class="secTitle">Ajustes finos</p>
+  <div id="sliders">
+    <div class="sliderRow">
+      <div class="lab"><label for="sIntensity">Intensidade do tratamento</label><output id="oIntensity"></output></div>
+      <div class="hint">Quanto o preset mexe na voz no geral.</div>
+      <input id="sIntensity" type="range" min="0" max="100" step="1">
+    </div>
+    <div class="sliderRow">
+      <div class="lab"><label for="sBass">Grave (bass boost)</label><output id="oBass"></output></div>
+      <div class="hint">O peso aveludado de microfone profissional.</div>
+      <input id="sBass" type="range" min="0" max="100" step="1">
+    </div>
+    <div class="sliderRow">
+      <div class="lab"><label for="sClarity">Clareza</label><output id="oClarity"></output></div>
+      <div class="hint">Presença e brilho para a voz cortar na mixagem.</div>
+      <input id="sClarity" type="range" min="0" max="100" step="1">
+    </div>
+    <div class="sliderRow">
+      <div class="lab"><label for="sNoise">Redução de ruído</label><output id="oNoise"></output></div>
+      <div class="hint">Fecha o fundo entre as frases. Forte demais pode cortar sílaba fraca.</div>
+      <input id="sNoise" type="range" min="0" max="100" step="1">
+    </div>
+    <div class="sliderRow">
+      <div class="lab"><label for="sVolume">Volume final</label><output id="oVolume"></output></div>
+      <div class="hint">O limitador segura o pico para não estourar no TikTok.</div>
+      <input id="sVolume" type="range" min="50" max="150" step="1">
+    </div>
+  </div>
+  <button id="restoreBtn" type="button">Restaurar padrão</button>
+</section>
+
+<div id="ctaWrap">
+  <button id="treatBtn" type="button" disabled>Tratar e salvar vídeo</button>
+  <div id="ctaNote">Escolha um vídeo para começar. O tratamento leva o tempo do vídeo — deixe o app aberto na tela.</div>
+</div>
+
+<div id="help">
+  <p><b>Dica da lapela:</b> grave com o <b>antirruído da lapela desligado</b> e deixe o VozStudio limpar. É o que dá o melhor resultado.</p>
+  <p>O app melhora muito o que já foi gravado — tira estouro, chiado e fundo — mas não recupera o que o antirruído da lapela já apagou da voz. Por isso, da próxima gravação em diante: antirruído desligado, lapela mais baixa no peito (15–20 cm da boca) e tratamento aqui.</p>
+  <p>Use o botão <b>Original × Tratado</b> para comparar ouvindo, sem reiniciar o vídeo. O slider <b>Intensidade</b> é a força do tratamento: suba se a voz ainda estiver suja, desça se ficar artificial.</p>
+  <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas o VozStudio processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
+</div>
+<div style="height:26px"></div>
+
+<div class="overlay" id="progressOverlay">
+  <h2>Tratando a voz…</h2>
+  <div id="progPct">0%</div>
+  <div id="progBar"><div id="progFill"></div></div>
+  <p>O tratamento acontece em tempo real, no seu celular, e leva o tempo do vídeo. Não feche o app nem troque de tela.</p>
+  <button class="ghostBtn" id="cancelBtn" type="button">Cancelar</button>
+</div>
+
+<div class="overlay" id="resultOverlay">
+  <h2>Vídeo tratado pronto</h2>
+  <video id="resultVideo" controls playsinline></video>
+  <p id="resultInfo"></p>
+  <div id="resultBtns">
+    <button id="shareBtn" type="button">Compartilhar</button>
+    <button id="downloadBtn" type="button">Baixar</button>
+    <button class="ghostBtn" id="closeResultBtn" type="button">Voltar</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const vid=$('vid'), fileInput=$('fileInput');
+let toastTimer=null;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('on'),3600); }
+function fmtTime(s){ if(!isFinite(s)||s<0)s=0; s=Math.round(s);
+  return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+
+/* ---------------- configurações / presets ---------------- */
+const PRESETS={
+  estudio:{intensity:70,bass:60,clarity:55,noise:45,volume:100},
+  limpeza:{intensity:90,bass:45,clarity:65,noise:85,volume:100},
+  natural:{intensity:35,bass:35,clarity:40,noise:25,volume:100}
+};
+const DEFAULTS={preset:'estudio',...PRESETS.estudio};
+let cfg={...DEFAULTS};
+try{ const saved=JSON.parse(localStorage.getItem('vozstudio-cfg-v1')||'null');
+  if(saved&&PRESETS[saved.preset]) cfg={...DEFAULTS,...saved}; }catch(e){}
+function saveCfg(){ try{ localStorage.setItem('vozstudio-cfg-v1',JSON.stringify(cfg)); }catch(e){} }
+const SLIDERS=[['intensity','sIntensity','oIntensity','%'],['bass','sBass','oBass','%'],
+  ['clarity','sClarity','oClarity','%'],['noise','sNoise','oNoise','%'],
+  ['volume','sVolume','oVolume','%']];
+function syncUI(){
+  document.querySelectorAll('.preset').forEach(b=>
+    b.classList.toggle('active',b.dataset.preset===cfg.preset));
+  for(const [key,sid,oid,suf] of SLIDERS){ $(sid).value=cfg[key]; $(oid).textContent=cfg[key]+suf; }
+}
+document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{
+  cfg={preset:b.dataset.preset,...PRESETS[b.dataset.preset]};
+  saveCfg(); syncUI(); applyAudioParams();
+});
+for(const [key,sid,oid,suf] of SLIDERS){
+  $(sid).addEventListener('input',e=>{ cfg[key]=Number(e.target.value);
+    $(oid).textContent=cfg[key]+suf; saveCfg(); applyAudioParams(); });
+}
+$('restoreBtn').onclick=()=>{
+  if(exporting){ toast('Espere o tratamento terminar para restaurar.'); return; }
+  if(!confirm('Voltar preset e ajustes ao padrão de fábrica? O vídeo escolhido continua.')) return;
+  cfg={...DEFAULTS}; saveCfg(); syncUI(); applyAudioParams(); toast('Ajustes restaurados');
+};
+
+/* ---------------- cadeia de áudio ----------------
+   fonte (elemento de vídeo, criado uma única vez)
+     ├─ caminho seco (Original) ────────────────┐
+     └─ caminho tratado (Tratado):              │
+          highpass 75 Hz                        │
+          → worklet: gate/expander suave,       │
+            arredonda pico estourado (soft-clip)│
+            e de-esser aproximado               │
+          → EQ grave/média/presença/ar          │
+          → compressor → limiter → ganho final  │
+                                                ▼
+                              barramento → medidor → alto-falante (prévia)
+                                          └→ MediaStreamDestination (exportação)
+   A/B alterna os ganhos seco/tratado com rampa curta, sem reiniciar o vídeo.
+   Prévia e exportação usam exatamente a mesma cadeia. */
+let ac=null, srcNode=null, dryGain=null, wetIn=null, wetGain=null, bus=null,
+    analyser=null, monitorGain=null, streamDest=null, gateNode=null, eq={},
+    comp=null, limiter=null, finalGain=null, treated=true, exporting=false;
+
+const GATE_WORKLET=`
+class VozGate extends AudioWorkletProcessor{
+  static get parameterDescriptors(){ return [
+    {name:'threshold',defaultValue:-42,minValue:-70,maxValue:-12},
+    {name:'floor',defaultValue:0.12,minValue:0.01,maxValue:1},
+    {name:'softClip',defaultValue:0.5,minValue:0,maxValue:1},
+    {name:'deess',defaultValue:0.4,minValue:0,maxValue:1}]; }
+  constructor(){ super(); this.envPow=0; this.gain=1; this.hpState=[0,0]; this.hfEnv=0; this.px0=0; this.px1=0; }
+  process(inputs,outputs,params){
+    const inp=inputs[0], out=outputs[0];
+    if(!inp||!inp.length) return true;
+    const thr=Math.pow(10,params.threshold[0]/20), floor=params.floor[0];
+    const soft=params.softClip[0], deess=params.deess[0];
+    const atk=Math.exp(-1/(0.004*sampleRate)), rel=Math.exp(-1/(0.16*sampleRate));
+    const gAtk=Math.exp(-1/(0.006*sampleRate)), gRel=Math.exp(-1/(0.09*sampleRate));
+    const hpA=Math.exp(-2*Math.PI*5500/sampleRate);
+    const frames=inp[0].length;
+    for(let i=0;i<frames;i++){
+      let peak=0, hfPeak=0;
+      for(let ch=0;ch<inp.length;ch++){
+        const x=inp[ch][i];
+        // componente aguda (acima de ~5,5 kHz) para o de-esser
+        this.hpState[ch]=hpA*(this.hpState[ch]+x-(this['px'+ch]||0));
+        this['px'+ch]=x;
+        peak=Math.max(peak,Math.abs(x));
+        hfPeak=Math.max(hfPeak,Math.abs(this.hpState[ch]));
+      }
+      // envelope RMS da voz + ganho do gate/expander (suave, sem cortar sílaba)
+      const pow=peak*peak;
+      const rmsCoef=Math.exp(-1/(0.05*sampleRate)); // janela RMS ~50 ms
+      this.envPow=rmsCoef*this.envPow+(1-rmsCoef)*pow;
+      const env=Math.sqrt(this.envPow);
+      let target=1;
+      if(env<thr){ const r=env/Math.max(thr,1e-6);
+        target=floor+(1-floor)*r*r*r*r; }
+      this.gain=target>this.gain? gAtk*this.gain+(1-gAtk)*target
+                                 : gRel*this.gain+(1-gRel)*target;
+      // de-esser: quando o agudo domina, atenua só a componente aguda
+      this.hfEnv=hfPeak>this.hfEnv? atk*this.hfEnv+(1-atk)*hfPeak
+                                   : rel*this.hfEnv+(1-rel)*hfPeak;
+      const sibil=env>0.01? Math.min(1,Math.max(0,(this.hfEnv/env-0.35)/0.65)) : 0;
+      const hfCut=deess*0.75*sibil;
+      for(let ch=0;ch<out.length;ch++){
+        const x=inp[Math.min(ch,inp.length-1)][i];
+        let y=(x-hfCut*this.hpState[ch])*this.gain;
+        // arredonda só o pico estourado (declip suave), sem amplificar o
+        // sinal baixo: abaixo de 0,7 é linear; acima, curva até ~0,95
+        if(soft>0){ const a=Math.abs(y);
+          if(a>0.7){ const bent=0.7+0.25*(1-Math.exp(-(a-0.7)/0.25));
+            y=Math.sign(y)*(a+(bent-a)*soft); } }
+        out[ch][i]=y;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('voz-gate',VozGate);`;
+
+async function initAudio(){
+  if(ac){ if(ac.state==='suspended') await ac.resume(); return; }
+  ac=new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});
+  srcNode=ac.createMediaElementSource(vid); // uma vez só: o elemento é reutilizado
+  dryGain=ac.createGain(); wetIn=ac.createGain(); wetGain=ac.createGain();
+  bus=ac.createGain(); analyser=ac.createAnalyser(); analyser.fftSize=1024;
+  monitorGain=ac.createGain(); streamDest=ac.createMediaStreamDestination();
+
+  const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=75; hp.Q.value=0.7;
+  eq.bass=ac.createBiquadFilter(); eq.bass.type='lowshelf'; eq.bass.frequency.value=120;
+  eq.mud=ac.createBiquadFilter(); eq.mud.type='peaking'; eq.mud.frequency.value=300; eq.mud.Q.value=0.9;
+  eq.presence=ac.createBiquadFilter(); eq.presence.type='peaking'; eq.presence.frequency.value=4000; eq.presence.Q.value=0.8;
+  eq.air=ac.createBiquadFilter(); eq.air.type='highshelf'; eq.air.frequency.value=10000;
+  comp=ac.createDynamicsCompressor();
+  limiter=ac.createDynamicsCompressor();
+  limiter.threshold.value=-3; limiter.knee.value=4; limiter.ratio.value=16;
+  limiter.attack.value=0.001; limiter.release.value=0.25;
+  finalGain=ac.createGain();
+
+  // gate/expander + soft-clip + de-esser via AudioWorklet inline (Blob);
+  // se o navegador não suportar, segue sem ele (EQ/comp/limiter continuam).
+  let gateIn=hp, gateOut=hp;
+  try{
+    const url=URL.createObjectURL(new Blob([GATE_WORKLET],{type:'application/javascript'}));
+    await ac.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    gateNode=new AudioWorkletNode(ac,'voz-gate',{numberOfInputs:1,numberOfOutputs:1,
+      outputChannelCount:[2]});
+    hp.connect(gateNode); gateOut=gateNode;
+  }catch(e){ gateNode=null; }
+
+  srcNode.connect(dryGain); dryGain.connect(bus);
+  srcNode.connect(wetIn); wetIn.connect(hp);
+  gateOut.connect(eq.bass); eq.bass.connect(eq.mud); eq.mud.connect(eq.presence);
+  eq.presence.connect(eq.air); eq.air.connect(comp); comp.connect(limiter);
+  limiter.connect(finalGain); finalGain.connect(wetGain); wetGain.connect(bus);
+  bus.connect(analyser); bus.connect(monitorGain); monitorGain.connect(ac.destination);
+  bus.connect(streamDest);
+  applyAudioParams(); setAB(treated,true); startMeter();
+}
+
+function applyAudioParams(){
+  if(!ac) return;
+  const t=ac.currentTime, k=cfg.intensity/100;
+  const set=(p,v)=>p.setTargetAtTime(v,t,0.03);
+  set(eq.bass.gain, (cfg.bass/100)*9*k);                 // bass boost até ~+9 dB
+  set(eq.mud.gain, -3.2*k);                              // tira a "lama" ~300 Hz
+  set(eq.presence.gain, (cfg.clarity/100)*6*k);          // presença 4 kHz
+  set(eq.air.gain, (cfg.clarity/100)*4.5*k-1*k);         // ar suave, sem aspereza
+  set(comp.threshold, -10-14*k);                         // -10..-24 dB
+  set(comp.ratio, 1.5+2.5*k);                            // até 4:1
+  comp.knee.value=18; comp.attack.value=0.004; comp.release.value=0.18;
+  // ganho de compensação do compressor + volume do usuário, com o limiter
+  // segurando o pico em -3 dB (headroom para a reencodificação do TikTok)
+  set(finalGain.gain, (1+0.55*k)*(cfg.volume/100));
+  if(gateNode){
+    const n=cfg.noise/100;
+    set(gateNode.parameters.get('threshold'), -50+24*n*(0.7+0.3*k)); // mais ruído = gate mais alto
+    set(gateNode.parameters.get('floor'), Math.max(0.02,0.45-0.43*n));
+    set(gateNode.parameters.get('softClip'), 0.25+0.65*k);
+    set(gateNode.parameters.get('deess'), 0.2+0.6*(cfg.clarity/100)*k);
+  }
+}
+
+function setAB(wet,instant){
+  treated=wet;
+  $('abOriginal').classList.toggle('active',!wet);
+  $('abTreated').classList.toggle('active',wet);
+  if(!ac) return;
+  const t=ac.currentTime, tc=instant?0.001:0.012;
+  dryGain.gain.setTargetAtTime(wet?0:1,t,tc);
+  wetGain.gain.setTargetAtTime(wet?1:0,t,tc);
+}
+$('abOriginal').onclick=async()=>{ await initAudio(); setAB(false); };
+$('abTreated').onclick=async()=>{ await initAudio(); setAB(true); };
+
+/* medidor de nível do barramento (o que está ouvindo / exportando) */
+let meterOn=false;
+function startMeter(){
+  if(meterOn) return; meterOn=true;
+  const data=new Float32Array(analyser.fftSize);
+  const fill=$('meterFill');
+  (function loop(){
+    requestAnimationFrame(loop);
+    if(!analyser) return;
+    analyser.getFloatTimeDomainData(data);
+    let peak=0; for(let i=0;i<data.length;i++) peak=Math.max(peak,Math.abs(data[i]));
+    const db=peak>0?20*Math.log10(peak):-60;
+    fill.style.width=Math.max(0,Math.min(100,(db+50)/50*100))+'%';
+  })();
+}
+
+/* ---------------- escolher / trocar vídeo ---------------- */
+let fileUrl=null, hasVideo=false, videoName='';
+$('pickBtn').onclick=()=>fileInput.click();
+$('changeBtn').onclick=()=>{ if(!exporting) fileInput.click(); };
+fileInput.addEventListener('change',()=>{
+  const f=fileInput.files&&fileInput.files[0];
+  fileInput.value='';
+  if(!f) return;
+  if(exporting){ toast('Espere o tratamento terminar para trocar de vídeo.'); return; }
+  loadVideo(f);
+});
+function loadVideo(f){
+  vid.pause();
+  if(fileUrl) URL.revokeObjectURL(fileUrl);
+  fileUrl=URL.createObjectURL(f); videoName=f.name||'video';
+  vid.src=fileUrl; vid.load();
+  $('fileName').textContent=videoName;
+}
+vid.addEventListener('loadedmetadata',async()=>{
+  hasVideo=true;
+  $('stage').classList.add('hasVideo');
+  $('transport').classList.add('on'); $('abRow').classList.add('on');
+  $('treatBtn').disabled=false;
+  $('ctaNote').textContent='O tratamento leva o tempo do vídeo ('+fmtTime(vid.duration)+
+    ') — deixe o app aberto na tela. Nada sai do celular.';
+  updateTransport();
+  // alguns vídeos (WebM) chegam com duração infinita: força o cálculo
+  if(!isFinite(vid.duration)){ vid.currentTime=1e7;
+    vid.addEventListener('timeupdate',function fix(){ vid.removeEventListener('timeupdate',fix);
+      vid.currentTime=0; updateTransport(); }); }
+  // detecção de faixa de áudio (quando o navegador expõe)
+  const noAudio=(vid.audioTracks&&vid.audioTracks.length===0)||vid.mozHasAudio===false;
+  if(noAudio) toast('Este vídeo parece não ter faixa de áudio. Se for isso, escolha outro arquivo.');
+});
+vid.addEventListener('error',()=>{
+  if(!fileUrl) return;
+  hasVideo=false; $('treatBtn').disabled=true;
+  toast('Não consegui abrir este arquivo. Formato não suportado neste navegador — tente um MP4.');
+});
+
+/* ---------------- transporte da prévia ---------------- */
+const ICON_PLAY='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>';
+const ICON_PAUSE='<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
+$('playBtn').innerHTML=ICON_PLAY;
+$('playBtn').onclick=async()=>{
+  if(exporting||!hasVideo) return;
+  await initAudio();
+  if(vid.paused){ try{ await vid.play(); }catch(e){ toast('Não consegui tocar este vídeo.'); } }
+  else vid.pause();
+};
+vid.addEventListener('play',()=>$('playBtn').innerHTML=ICON_PAUSE);
+vid.addEventListener('pause',()=>$('playBtn').innerHTML=ICON_PLAY);
+vid.addEventListener('ended',()=>{ if(!exporting) $('playBtn').innerHTML=ICON_PLAY; });
+let seeking=false;
+$('seek').addEventListener('input',e=>{ seeking=true;
+  if(isFinite(vid.duration)) vid.currentTime=vid.duration*Number(e.target.value)/1000; });
+$('seek').addEventListener('change',()=>seeking=false);
+function updateTransport(){
+  if(!seeking&&isFinite(vid.duration)&&vid.duration>0)
+    $('seek').value=Math.round(vid.currentTime/vid.duration*1000);
+  $('timeLbl').textContent=fmtTime(vid.currentTime)+' / '+fmtTime(vid.duration);
+}
+vid.addEventListener('timeupdate',updateTransport);
+
+/* ---------------- exportação (tratar e salvar) ---------------- */
+let recorder=null,chunks=[],resultBlob=null,resultUrl=null,resultName='',resultFile=null,
+    wakeLock=null,exportCancelled=false,drawRaf=0,exportStartedAt=0;
+function pickMime(){
+  const opts=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4',
+    'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  return opts.find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';
+}
+async function requestWake(){
+  try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(exporting&&document.visibilityState==='visible') requestWake();
+});
+
+$('treatBtn').onclick=async()=>{
+  if(exporting||!hasVideo) return;
+  if(!window.MediaRecorder){ toast('Este navegador não grava vídeo (MediaRecorder). Use o Chrome atualizado.'); return; }
+  await initAudio();
+  exporting=true; exportCancelled=false;
+  setAB(true);                       // exporta sempre o tratado
+  monitorGain.gain.value=0;          // sem som no alto-falante durante o processo
+  $('treatBtn').disabled=true; $('playBtn').disabled=true; $('seek').disabled=true;
+  $('progressOverlay').classList.add('on');
+  setProgress(0);
+  await requestWake();
+
+  // resolução original, teto 1080x1920 mantendo proporção (sem esticar)
+  const vw=vid.videoWidth||720, vh=vid.videoHeight||1280;
+  const scale=Math.min(1,1080/vw,1920/vh);
+  const cw=Math.max(2,Math.round(vw*scale/2)*2), ch=Math.max(2,Math.round(vh*scale/2)*2);
+  const canvas=document.createElement('canvas'); canvas.width=cw; canvas.height=ch;
+  const ctx=canvas.getContext('2d');
+  const draw=()=>{ ctx.drawImage(vid,0,0,cw,ch);
+    if(exporting) drawRaf=requestAnimationFrame(draw); };
+
+  vid.pause();
+  if(vid.currentTime>0) await new Promise(ok=>{
+    vid.addEventListener('seeked',ok,{once:true}); vid.currentTime=0;
+    setTimeout(ok,1200); });
+
+  const out=new MediaStream([...canvas.captureStream(30).getVideoTracks(),
+    ...streamDest.stream.getAudioTracks()]);
+  const vbps=Math.round(Math.min(16000000,Math.max(4000000,cw*ch*7)));
+  try{
+    recorder=new MediaRecorder(out,{mimeType:pickMime(),
+      videoBitsPerSecond:vbps,audioBitsPerSecond:192000});
+  }catch(e){ finishExportUI(); toast('Não consegui iniciar a gravação neste navegador.'); return; }
+  chunks=[];
+  recorder.ondataavailable=ev=>{ if(ev.data.size) chunks.push(ev.data); };
+  recorder.onstop=onExportStop;
+  exportStartedAt=performance.now();
+  recorder.start(1000);
+  draw();
+  try{ await vid.play(); }
+  catch(e){ cancelExport(); toast('Não consegui tocar o vídeo para tratar.'); return; }
+  vid.addEventListener('ended',onVideoEnded,{once:true});
+};
+function onVideoEnded(){ if(exporting&&recorder&&recorder.state!=='inactive') recorder.stop(); }
+function setProgress(p){
+  $('progFill').style.width=Math.round(p*100)+'%';
+  $('progPct').textContent=Math.round(p*100)+'%';
+}
+setInterval(()=>{ if(exporting&&isFinite(vid.duration)&&vid.duration>0)
+  setProgress(Math.min(1,vid.currentTime/vid.duration)); },250);
+$('cancelBtn').onclick=()=>cancelExport();
+function cancelExport(){
+  if(!exporting) return;
+  exportCancelled=true;
+  vid.removeEventListener('ended',onVideoEnded);
+  vid.pause();
+  if(recorder&&recorder.state!=='inactive') recorder.stop(); else finishExportUI();
+}
+function finishExportUI(){
+  exporting=false; cancelAnimationFrame(drawRaf);
+  if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock=null; }
+  if(monitorGain) monitorGain.gain.value=1;
+  $('progressOverlay').classList.remove('on');
+  $('treatBtn').disabled=!hasVideo; $('playBtn').disabled=false; $('seek').disabled=false;
+}
+async function onExportStop(){
+  const elapsedMs=performance.now()-exportStartedAt;
+  const wasCancelled=exportCancelled;
+  finishExportUI();
+  if(wasCancelled){ chunks=[]; toast('Tratamento cancelado. Nada foi salvo.'); return; }
+  // MIME base, sem ";codecs=...": com o parâmetro de codec o Android recusa o
+  // arquivo no navigator.share/canShare (lição do RostoNoCanto).
+  const type=((recorder&&recorder.mimeType)||'video/webm').split(';')[0];
+  const ext=type.includes('mp4')?'mp4':'webm';
+  const durMs=isFinite(vid.duration)&&vid.duration>0?vid.duration*1000:elapsedMs;
+  resultBlob=await fixRecordedDuration(new Blob(chunks,{type}),type,durMs);
+  chunks=[];
+  if(resultUrl) URL.revokeObjectURL(resultUrl);
+  resultUrl=URL.createObjectURL(resultBlob);
+  const base=videoName.replace(/\.[^.]+$/,'')||'video';
+  resultName=base+'-vozstudio.'+ext;
+  resultFile=new File([resultBlob],resultName,{type});
+  $('resultVideo').src=resultUrl;
+  $('resultInfo').textContent=resultName+' • '+(resultBlob.size/1048576).toFixed(1)+
+    ' MB • '+fmtTime(durMs/1000)+' • voz tratada no preset aplicado';
+  $('resultOverlay').classList.add('on');
+}
+$('shareBtn').onclick=()=>{
+  if(!resultFile) return;
+  // chamada direta no clique, com o arquivo já pronto (exigência do Android)
+  if(navigator.canShare&&navigator.canShare({files:[resultFile]})){
+    navigator.share({files:[resultFile],title:'VozStudio',
+      text:'Vídeo com a voz tratada no VozStudio'})
+      .catch(e=>{ if(e.name!=='AbortError')
+        toast('Não abriu o compartilhamento ('+e.name+'). Use o botão Baixar.'); });
+  }else{
+    toast('Este navegador não compartilha arquivo; salvando em Downloads.');
+    downloadResult();
+  }
+};
+function downloadResult(){
+  if(!resultUrl) return;
+  const a=document.createElement('a');
+  a.href=resultUrl; a.download=resultName;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Salvo em Downloads');
+}
+$('downloadBtn').onclick=downloadResult;
+$('closeResultBtn').onclick=()=>{ $('resultOverlay').classList.remove('on');
+  $('resultVideo').pause(); };
+
+/* ---- duração no arquivo final ----
+   O MediaRecorder grava em fluxo, sem saber quando vai parar: no MP4 do
+   Chrome (fragmentado) os campos de duração do cabeçalho (mvhd/tkhd/mdhd)
+   saem zerados, e no WebM falta o elemento Duration. O vídeo toca inteiro,
+   mas galeria e TikTok leem o cabeçalho e enxergam só poucos segundos.
+   Correção (mesma abordagem do RostoNoCanto): escrever a duração medida
+   nesses campos, só mexendo nos bytes do cabeçalho, sem reencodar. */
+// duracao-inicio
+function mp4PatchMoov(u8,durSec){
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+  const boxes=[];
+  (function walk(start,end){
+    let off=start;
+    while(off+8<=end){
+      let size=dv.getUint32(off),header=8;
+      const type=String.fromCharCode(u8[off+4],u8[off+5],u8[off+6],u8[off+7]);
+      if(size===1){ size=Number(dv.getBigUint64(off+8)); header=16; }
+      else if(size===0){ size=end-off; }
+      if(size<header||off+size>end) break;
+      boxes.push({type,off,size,header});
+      if(['moov','trak','mdia','edts','mvex'].includes(type)) walk(off+header,off+size);
+      off+=size;
+    }
+  })(0,u8.length);
+  const mvhd=boxes.find(b=>b.type==='mvhd');
+  if(!mvhd) return 0;
+  const scaleOf=b=>{ const c=b.off+b.header,v=u8[c];
+    return dv.getUint32(c+(v===1?20:12)); };
+  const movieScale=scaleOf(mvhd)||1000;
+  let patched=0;
+  const setDur=(b,scale)=>{
+    const c=b.off+b.header,v=u8[c];
+    const val=Math.round(durSec*scale);
+    if(b.type==='tkhd'){ // duração na escala do filme, sem timescale próprio
+      if(v===1) dv.setBigUint64(c+28,BigInt(val)); else dv.setUint32(c+20,val);
+    }else if(v===1) dv.setBigUint64(c+24,BigInt(val));
+    else dv.setUint32(c+16,Math.min(val,0xFFFFFFFF));
+    patched++;
+  };
+  for(const b of boxes){
+    if(b.type==='mvhd') setDur(b,movieScale);
+    else if(b.type==='tkhd') setDur(b,movieScale);
+    else if(b.type==='mdhd') setDur(b,scaleOf(b)||movieScale);
+    else if(b.type==='elst'){ // só preenche duração de segmento zerada
+      const c=b.off+b.header,v=u8[c],n=dv.getUint32(c+4);
+      let e=c+8; const step=v===1?20:12;
+      for(let i=0;i<n&&e+step<=b.off+b.size;i++,e+=step){
+        const cur=v===1?Number(dv.getBigUint64(e)):dv.getUint32(e);
+        if(cur===0){ const val=Math.round(durSec*movieScale);
+          if(v===1) dv.setBigUint64(e,BigInt(val)); else dv.setUint32(e,val); }
+      }
+    }
+  }
+  return patched;
+}
+async function fixMp4Duration(blob,durMs){
+  let off=0;
+  for(let i=0;i<10000&&off+8<=blob.size;i++){
+    const head=new Uint8Array(await blob.slice(off,off+16).arrayBuffer());
+    const dv=new DataView(head.buffer);
+    let size=dv.getUint32(0);
+    const type=String.fromCharCode(head[4],head[5],head[6],head[7]);
+    if(size===1) size=Number(dv.getBigUint64(8));
+    else if(size===0) size=blob.size-off;
+    if(size<8) break;
+    if(type==='moov'){
+      if(size>64*1024*1024) return blob;
+      const moov=new Uint8Array(await blob.slice(off,off+size).arrayBuffer());
+      if(!mp4PatchMoov(moov,durMs/1000)) return blob;
+      return new Blob([blob.slice(0,off),moov,blob.slice(off+size)],{type:blob.type});
+    }
+    off+=size;
+  }
+  return blob;
+}
+function ebmlRead(u8,pos,end){
+  if(pos>=end) return null;
+  const first=u8[pos]; if(!first) return null;
+  let idLen=1; while(idLen<=4&&!(first&(0x80>>(idLen-1)))) idLen++;
+  if(idLen>4||pos+idLen>end) return null;
+  let id=0; for(let i=0;i<idLen;i++) id=id*256+u8[pos+i];
+  const sp=pos+idLen; if(sp>=end||!u8[sp]) return null;
+  let sizeLen=1; while(sizeLen<=8&&!(u8[sp]&(0x80>>(sizeLen-1)))) sizeLen++;
+  if(sizeLen>8||sp+sizeLen>end) return null;
+  let size=u8[sp]&(0xFF>>sizeLen),unknown=false;
+  for(let i=1;i<sizeLen;i++) size=size*256+u8[sp+i];
+  if(size===Math.pow(2,7*sizeLen)-1) unknown=true;
+  const contentStart=sp+sizeLen;
+  return {id,start:pos,size,sizeLen,sizeStart:sp,unknown,contentStart,
+    contentEnd:unknown?end:Math.min(end,contentStart+size)};
+}
+function ebmlEncodeSize(value,len){
+  const max=Math.pow(2,7*len)-2;
+  if(value>max) return null;
+  const out=new Uint8Array(len);
+  for(let i=len-1;i>=0;i--){ out[i]=value%256; value=Math.floor(value/256); }
+  out[0]|=(0x80>>(len-1));
+  return out;
+}
+async function fixWebmDuration(blob,durMs){
+  const headLen=Math.min(blob.size,1024*1024);
+  const u8=new Uint8Array(await blob.slice(0,headLen).arrayBuffer());
+  const dv=new DataView(u8.buffer);
+  const ebml=ebmlRead(u8,0,headLen);
+  if(!ebml||ebml.id!==0x1A45DFA3) return blob;
+  const seg=ebmlRead(u8,ebml.contentEnd,headLen);
+  if(!seg||seg.id!==0x18538067) return blob;
+  let info=null; const seekPositions=[];
+  let pos=seg.contentStart;
+  while(pos<headLen){
+    const el=ebmlRead(u8,pos,headLen);
+    if(!el) break;
+    if(el.id===0x1F43B675) break; // Cluster: cabeçalho acabou
+    if(el.id===0x1549A966) info=el;
+    if(el.id===0x114D9B74){ // SeekHead: posições podem precisar de ajuste
+      let p=el.contentStart;
+      while(p<el.contentEnd){
+        const seek=ebmlRead(u8,p,el.contentEnd); if(!seek) break;
+        if(seek.id===0x4DBB){
+          let q=seek.contentStart;
+          while(q<seek.contentEnd){
+            const f=ebmlRead(u8,q,seek.contentEnd); if(!f) break;
+            if(f.id===0x53AC&&!f.unknown){
+              let v=0; for(let i=f.contentStart;i<f.contentEnd;i++) v=v*256+u8[i];
+              seekPositions.push({field:f.contentStart,len:f.contentEnd-f.contentStart,value:v});
+            }
+            q=f.contentEnd;
+          }
+        }
+        p=seek.contentEnd;
+      }
+    }
+    if(el.unknown) break;
+    pos=el.contentEnd;
+  }
+  if(!info||info.unknown) return blob;
+  let scale=1000000,durEl=null;
+  pos=info.contentStart;
+  while(pos<info.contentEnd){
+    const el=ebmlRead(u8,pos,info.contentEnd); if(!el) break;
+    if(el.id===0x2AD7B1&&!el.unknown){
+      scale=0; for(let i=el.contentStart;i<el.contentEnd;i++) scale=scale*256+u8[i];
+      if(!scale) scale=1000000;
+    }
+    if(el.id===0x4489) durEl=el;
+    if(el.unknown) break;
+    pos=el.contentEnd;
+  }
+  const durVal=durMs*1000000/scale; // duração em unidades do TimestampScale
+  if(durEl&&!durEl.unknown){ // já existe: só sobrescreve o valor
+    const len=durEl.contentEnd-durEl.contentStart;
+    if(len===4) dv.setFloat32(durEl.contentStart,durVal);
+    else if(len===8) dv.setFloat64(durEl.contentStart,durVal);
+    else return blob;
+    return new Blob([u8,blob.slice(headLen)],{type:blob.type});
+  }
+  // Não existe: insere o elemento Duration no fim do Info e ajusta os
+  // tamanhos (Segment/Info) e as posições do SeekHead pelo deslocamento.
+  const durBytes=new Uint8Array(11);
+  durBytes[0]=0x44; durBytes[1]=0x89; durBytes[2]=0x88;
+  new DataView(durBytes.buffer).setFloat64(3,durVal);
+  const insertAt=info.contentEnd;
+  let infoSizeEnc=ebmlEncodeSize(info.size+durBytes.length,info.sizeLen);
+  let infoDelta=0;
+  if(!infoSizeEnc){ infoSizeEnc=ebmlEncodeSize(info.size+durBytes.length,info.sizeLen+1);
+    infoDelta=1; }
+  if(!infoSizeEnc) return blob;
+  let segSizeEnc=null,segDelta=0;
+  if(!seg.unknown){
+    const total=durBytes.length+infoDelta;
+    segSizeEnc=ebmlEncodeSize(seg.size+total,seg.sizeLen);
+    if(!segSizeEnc){ segSizeEnc=ebmlEncodeSize(seg.size+total,seg.sizeLen+1); segDelta=1; }
+    if(!segSizeEnc) return blob;
+  }
+  const parts=[]; let cursor=0;
+  const pushUntil=(until,extra)=>{ parts.push(u8.slice(cursor,until)); if(extra)parts.push(extra); };
+  if(segSizeEnc){ pushUntil(seg.sizeStart,segSizeEnc); cursor=seg.contentStart; }
+  pushUntil(info.sizeStart,infoSizeEnc); cursor=info.contentStart;
+  pushUntil(insertAt,durBytes); cursor=insertAt;
+  parts.push(u8.slice(cursor));
+  const totalLen=parts.reduce((a,b)=>a+b.length,0);
+  const out=new Uint8Array(totalLen);
+  let o=0; for(const part of parts){ out.set(part,o); o+=part.length; }
+  for(const sp of seekPositions){
+    const targetAbs=seg.contentStart+sp.value;
+    let shift=0;
+    if(targetAbs>insertAt) shift=durBytes.length+infoDelta;
+    else if(targetAbs>=info.contentStart) shift=infoDelta;
+    if(!shift) continue;
+    const newVal=sp.value+shift;
+    if(newVal>=Math.pow(256,sp.len)) return blob;
+    let fieldAt=sp.field;
+    if(fieldAt>=seg.contentStart) fieldAt+=segDelta;
+    if(fieldAt>=info.contentStart+segDelta) fieldAt+=infoDelta;
+    if(fieldAt>=insertAt+segDelta+infoDelta) fieldAt+=durBytes.length;
+    let v=newVal;
+    for(let i=sp.len-1;i>=0;i--){ out[fieldAt+i]=v%256; v=Math.floor(v/256); }
+  }
+  return new Blob([out,blob.slice(headLen)],{type:blob.type});
+}
+async function fixRecordedDuration(blob,type,durMs){
+  if(!durMs||durMs<100) return blob;
+  try{
+    if(type.includes('mp4')) return await fixMp4Duration(blob,durMs);
+    if(type.includes('webm')) return await fixWebmDuration(blob,durMs);
+  }catch(e){ /* se algo der errado, entrega o arquivo como gravado */ }
+  return blob;
+}
+// duracao-fim
+
+/* ---------------- instalar como app (PWA) ---------------- */
+let installPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); installPrompt=e; $('installBtn').style.display='flex';
+});
+$('installBtn').onclick=async()=>{
+  if(!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt=null; $('installBtn').style.display='none';
+};
+syncUI();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
