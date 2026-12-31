@@ -1,4 +1,4 @@
-# Vídeo com Voz de Estúdio v8
+# Vídeo com Voz de Estúdio v9
 
 Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem
 estourar) e salve o vídeo pronto para postar.
@@ -34,12 +34,12 @@ repositório público fica visível.
    aveludado** (padrão), **Limpeza forte**, **Natural leve** ou
    **Recuperação suave** (vídeo antigo, voz áspera); ajuste
    intensidade, grave, clareza, suavizar aspereza, redução de ruído e volume.
-   O **volume é normalizado automaticamente** para ≈ −14 LUFS (padrão
-   TikTok/YouTube): todo vídeo sai no mesmo volume percebido, sem estourar.
-   O preset **Estúdio aveludado** já vem nos ajustes testados (70/75/55/65/
-   45/100); tocar nele ou em **Restaurar padrão** volta a esses números.
-   Dá para desligar no interruptor **Normalizar volume (loudness)**; o
-   slider **Volume final** é só um ajuste fino por cima.
+   O **Volume final** é manual: o app não normaliza nem abaixa o volume
+   sozinho. O preset **Estúdio aveludado** já vem nos ajustes testados
+   (70/75/55/65/45/100); tocar nele ou em **Restaurar padrão** volta a
+   esses números. O selo acima do botão de tratar mostra o que está
+   aplicado: o nome do preset, ou **Personalizado** se algum slider foi
+   mexido.
 4. **Tratar e salvar vídeo** — o app tenta primeiro o **caminho rápido**:
    copia a imagem do vídeo sem reencodar (qualidade idêntica) e trata só
    o áudio, fora do tempo real. Costuma terminar bem antes da duração do
@@ -86,13 +86,9 @@ servidor. Sem login, sem conta, sem rastreamento.
 - **Redução de ruído** é um gate/expander suave (fecha o fundo entre as
   frases), não uma remoção espectral tipo IA: ruído constante *durante* a fala
   diminui menos que o fundo entre frases.
-- **Normalização de loudness** é uma medição aproximada (ponderação K com
-  gating, feita no aparelho): o resultado fica perto de −14 LUFS, não é uma
-  medição de laboratório. Arquivo gigante (>300 MB), vídeo longo (>10 min)
-  ou formato que o navegador não decodifica inteiro: o app mede por
-  **amostragem** — ouve trechos espalhados do vídeo, mudo e em segundo
-  plano (a leitura mostra “amostragem”) — e normaliza do mesmo jeito. Só
-  se nem a amostragem funcionar é que trata sem normalizar, avisando.
+- **Volume**: sem normalização automática (removida na v9). O volume de
+  saída é o do tratamento com o slider **Volume final** que você escolher,
+  com o limitador segurando o pico para não estourar.
 - A qualidade final (formato MP4/WebM, velocidade) depende do Chrome do
   aparelho; o app prefere MP4 e cai para WebM se o navegador não gravar MP4.
 
@@ -100,6 +96,6 @@ servidor. Sem login, sem conta, sem rastreamento.
 
 - `index.html` — o app inteiro (interface + lógica + cadeia de áudio).
 - `manifest.webmanifest` + `sw.js` — instalação como app e uso offline
-  (cache `videocomvozdeestudio-v8`).
+  (cache `videocomvozdeestudio-v9`).
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones do app.
 - `logo.svg` / `logo.png` — logotipo/símbolo (vetor e imagem).

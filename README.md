@@ -16,10 +16,12 @@ próprio celular; nenhum vídeo é enviado para servidor.
 4. Escolha o preset — **Estúdio aveludado** (padrão), **Limpeza forte**
    (ruído/robotizado), **Natural leve** ou **Recuperação suave** (vídeo
    antigo gravado com antirruído, voz áspera/rouca) — e ajuste os sliders
-   se quiser, incluindo **Suavizar aspereza**. O volume é normalizado
-   automaticamente para ≈ −14 LUFS (interruptor **Normalizar volume**,
-   ligado por padrão; em arquivo grande a medição é por amostragem de
-   trechos); o slider **Volume final** é só ajuste fino.
+   se quiser, incluindo **Suavizar aspereza**. O **Volume final** é manual:
+   o app não normaliza nem abaixa o volume sozinho (a normalização
+   automática foi removida na v9 a pedido do usuário). O selo acima do
+   botão de tratar mostra o que está aplicado — o nome do preset quando
+   os ajustes estão exatamente nos números dele, **Personalizado** quando
+   algum slider foi mexido (tocar no preset de novo volta aos números).
    As escolhas ficam salvas; **Restaurar padrão** volta à configuração de fábrica.
 5. **Tratar e salvar vídeo**: o app tenta primeiro o **caminho rápido**
    (v6): copia a imagem do vídeo sem reencodar — qualidade idêntica, bit a
@@ -206,3 +208,27 @@ lerem o tempo certo.
   preset/sliders/normalização ficam travados durante o salvamento.
   Qualidade, cadeia, preset nos números dele, layout v7, compartilhar v7,
   caminho rápido e fallback intactos. Cache `videocomvozdeestudio-v8`.
+
+- **v9** — **normalização de loudness removida por completo** (pedido dele em
+  2026-12-31: continuava achando o tratamento mais fraco que antes e
+  suspeitou da normalização — com razão: na captura dele o resultado saiu
+  a ≈ −19 LUFS, ou seja, o ganho automático, limitado pelo teto de pico
+  pré-limitador, estava **abaixando** o volume tratado em vez de só
+  igualar). Saíram interruptor, medição completa e por amostragem, ganho
+  de normalização, leitura LUFS, mensagens de medição e a
+  assinatura/remedida da v8; a chave antiga salva é ignorada sem erro. A
+  cadeia volta a ser a da v2 aprovada: tratamento → **Volume final**
+  manual → limitador por último, na prévia, no caminho rápido offline e
+  no tradicional. Auditoria da força com o preset dele (70/75/55/65/45/
+  100): grave +4,7 dB de lowshelf (+3,7 dB em 80 Hz na resposta do EQ),
+  presença +2,3 dB, gate fechando o fundo entre frases, suavizar
+  aspereza atuando na banda 2,5–5 kHz, makeup 1,35× antes do limitador
+  (−4,5 dB, ratio 20) — e a exportação offline por segmentos igual à
+  prévia contínua no teste sintético (diferença RMS relativa < −25 dB).
+  Também entrou o **selo do preset aplicado** (nome do preset ×
+  **Personalizado**, na base e na folha; botão do preset só acende
+  quando aplicado de verdade), porque na captura dele os ajustes salvos
+  estavam longe do preset ("Suavizar aspereza 3%") com o preset marcado
+  como ativo. Layout v7/v8, compartilhar v7, caminho rápido v6, fallback
+  tradicional, foto dos ajustes e qualidade intactos.
+  Cache `videocomvozdeestudio-v9`.
