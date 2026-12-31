@@ -1,5 +1,5 @@
 // Vídeo com Voz de Estúdio — cache do app para abrir offline depois de instalado.
-const CACHE = 'videocomvozdeestudio-v4';
+const CACHE = 'videocomvozdeestudio-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './logo.svg',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
@@ -27,5 +27,19 @@ self.addEventListener('fetch', e => {
         return res;
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))
+  );
+});
+
+// toque na notificação de "pronto/pausado": volta para o app
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) {
+        if ('focus' in c) return c.focus();
+      }
+      return clients.openWindow(url);
+    })
   );
 });

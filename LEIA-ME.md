@@ -1,4 +1,4 @@
-# Vídeo com Voz de Estúdio v4
+# Vídeo com Voz de Estúdio v5
 
 Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem
 estourar) e salve o vídeo pronto para postar.
@@ -37,8 +37,12 @@ repositório público fica visível.
    45/100); tocar nele ou em **Restaurar padrão** volta a esses números.
    Dá para desligar no interruptor **Normalizar volume (loudness)**; o
    slider **Volume final** é só um ajuste fino por cima.
-4. **Tratar e salvar vídeo** — leva o tempo do vídeo, em tempo real, com a
-   tela mantida acordada. Deixe o app aberto na tela até terminar.
+4. **Tratar e salvar vídeo** — leva o tempo do vídeo, em tempo real. Para
+   usar outros apps enquanto trata, toque em **Janelinha flutuante** na
+   tela de progresso: o tratamento continua numa janelinha por cima dos
+   outros apps, na mesma qualidade, e o app avisa com notificação e
+   vibração quando terminar. Não feche o app, não feche a janelinha e não
+   bloqueie a tela.
 5. **Compartilhar** (direto para o TikTok) ou **Baixar** para Downloads.
 
 ## Privacidade
@@ -52,8 +56,13 @@ servidor. Sem login, sem conta, sem rastreamento.
 - **Antirruído da lapela**: grave com ele **desligado** e deixe o app limpar.
   O app melhora muito o já gravado, mas não recupera o que o antirruído
   já apagou da voz.
-- **Tempo real**: tratar um vídeo de 4 minutos leva ~4 minutos, com o app
-  aberto na tela.
+- **Tempo real**: tratar um vídeo de 4 minutos leva ~4 minutos. Dá para
+  sair para outros apps com a **janelinha flutuante** (botão na tela de
+  progresso), sem baixar a qualidade; o app avisa quando terminar. O que
+  não pode: fechar o app (encerra o processo), fechar a janelinha ou
+  bloquear a tela — nesses casos o tratamento **pausa limpo**, sem
+  estragar o arquivo, e continua de onde parou quando você voltar. O
+  Android também pode encerrar o app em segundo plano se faltar memória.
 - **Redução de ruído** é um gate/expander suave (fecha o fundo entre as
   frases), não uma remoção espectral tipo IA: ruído constante *durante* a fala
   diminui menos que o fundo entre frases.
@@ -71,6 +80,6 @@ servidor. Sem login, sem conta, sem rastreamento.
 
 - `index.html` — o app inteiro (interface + lógica + cadeia de áudio).
 - `manifest.webmanifest` + `sw.js` — instalação como app e uso offline
-  (cache `videocomvozdeestudio-v4`).
+  (cache `videocomvozdeestudio-v5`).
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones do app.
 - `logo.svg` / `logo.png` — logotipo/símbolo (vetor e imagem).

@@ -141,6 +141,10 @@ section{padding:14px 14px 0}
 #progPct{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
 .ghostBtn{border:1.5px solid var(--line);border-radius:999px;padding:11px 20px;
   font-weight:700;background:var(--panel)}
+#pipBtn{background:var(--salmon);color:#fff;font-weight:800;border-radius:999px;
+  padding:13px 22px;font-size:15px;display:none}
+#pipBtn.on{display:block}
+#progHint{color:var(--cyan);font-weight:600}
 #resultVideo{max-width:min(420px,92vw);max-height:56dvh;border-radius:16px;background:#000;
   border:1px solid var(--line)}
 #resultBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -256,7 +260,7 @@ section{padding:14px 14px 0}
 
 <div id="ctaWrap">
   <button id="treatBtn" type="button" disabled>Tratar e salvar vídeo</button>
-  <div id="ctaNote">Escolha um vídeo para começar. O tratamento leva o tempo do vídeo — deixe o app aberto na tela.</div>
+  <div id="ctaNote">Escolha um vídeo para começar. O tratamento leva o tempo do vídeo, mas dá para sair para outros apps com a janelinha flutuante.</div>
 </div>
 
 <div id="help">
@@ -266,6 +270,7 @@ section{padding:14px 14px 0}
   <p><b>Normalizar volume:</b> o app mede o volume percebido (loudness) da voz tratada e ajusta sozinho para ≈ <b>−14 LUFS</b>, o padrão do TikTok/YouTube — assim nenhum vídeo sai baixinho nem alto demais, e o pico continua seguro. O slider <b>Volume final</b> vira só um ajuste fino por cima disso. Em arquivo grande ou que o navegador não decodifica inteiro, a medição é feita por amostragem: o app ouve trechos espalhados do vídeo (mudo, em segundo plano) e estima o volume — a leitura mostra “(amostragem)”. Só se nem assim der para medir é que o tratamento segue sem normalizar.</p>
   <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
   <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
+  <p><b>Vídeo longo:</b> ao tratar, toque em <b>Janelinha flutuante</b> e use outros apps normalmente — o tratamento continua na janelinha por cima da tela, e o app avisa com notificação e vibração quando terminar. O que não pode: <b>fechar o app</b>, fechar a janelinha ou <b>bloquear a tela</b> — se isso acontecer, o tratamento pausa sozinho (sem estragar o arquivo) e continua de onde parou quando você voltar ao app. A duração continua sendo o tempo do vídeo: é o preço de processar tudo no aparelho, sem servidor.</p>
 </div>
 <div style="height:26px"></div>
 
@@ -273,7 +278,9 @@ section{padding:14px 14px 0}
   <h2>Tratando a voz…</h2>
   <div id="progPct">0%</div>
   <div id="progBar"><div id="progFill"></div></div>
-  <p>O tratamento acontece em tempo real, no seu celular, e leva o tempo do vídeo. Não feche o app nem troque de tela.</p>
+  <p id="progMsg">O tratamento acontece em tempo real, no seu celular, e leva o tempo do vídeo. Para usar outros apps enquanto isso, toque na janelinha flutuante: o vídeo continua tratando numa janelinha por cima dos outros apps. Não feche o app e não bloqueie a tela.</p>
+  <p id="progHint"></p>
+  <button id="pipBtn" type="button">Janelinha flutuante — usar outros apps</button>
   <button class="ghostBtn" id="cancelBtn" type="button">Cancelar</button>
 </div>
 
@@ -1013,7 +1020,7 @@ vid.addEventListener('loadedmetadata',async()=>{
   $('fileRow').classList.add('on'); $('privLine').classList.add('on');
   $('treatBtn').disabled=false;
   $('ctaNote').textContent='O tratamento leva o tempo do vídeo ('+fmtTime(vid.duration)+
-    ') — deixe o app aberto na tela. Nada sai do celular.';
+    '), mas dá para usar outros apps com a janelinha flutuante. Nada sai do celular.';
   updateTransport(); updateLoudRow();
   if(loud.file) analyzeLoudness(loud.file); // mede em segundo plano
   // alguns vídeos (WebM) chegam com duração infinita: força o cálculo
@@ -1054,9 +1061,110 @@ function updateTransport(){
 }
 vid.addEventListener('timeupdate',updateTransport);
 
-/* ---------------- exportação (tratar e salvar) ---------------- */
+/* ---------------- exportação (tratar e salvar) ----------------
+   v5: sair da tela sem perder qualidade. Resolução, bitrates e cadeia de
+   áudio são exatamente os da v4 (tempo real). O que muda é o entorno:
+   - Janelinha flutuante (Picture-in-Picture do elemento de vídeo): com o
+     vídeo em PiP, ele continua tocando por cima de outros apps e os frames
+     continuam sendo apresentados, então o desenho no canvas segue em
+     velocidade cheia. Sem PiP e com a página oculta, o Chrome para de
+     apresentar frames (rAF/rVFC congelam) — nesse caso NÃO gravamos quadro
+     congelado nem vídeo aos pulos: a gravação pausa limpa (MediaRecorder
+     .pause) junto com o vídeo e retoma de onde parou ao voltar, sem buraco
+     nem trecho degradado no arquivo.
+   - Desenho dirigido por requestVideoFrameCallback (frame apresentado,
+     inclusive no PiP), com requestAnimationFrame de reserva.
+   - Vigia (watchdog): vídeo pausado/travado, frames parados ou
+     AudioContext suspenso durante a exportação viram pausa limpa +
+     tentativa de retomar; notificação avisa se ele estiver em outro app.
+   - Media Session: progresso na notificação do sistema/lock screen.
+   - Notificação + vibração ao terminar (permissão pedida no toque em
+     Tratar; se negar, segue sem).
+   Limites honestos: fechar o app encerra o processo; bloquear a tela fecha
+   o PiP e pausa o tratamento até desbloquear/voltar; o Android pode matar
+   o processo em segundo plano sob pressão de memória. Nada disso é
+   prometido como "background total". */
+// exportacao-estado-inicio
+// máquina de estados da exportação (testável isolada): só transições válidas
+// mudam o estado; evento fora de hora é ignorado (retorna o estado atual).
+function exportTransition(state,event){
+  const table={
+    idle:{start:'starting'},
+    starting:{play:'recording',cancel:'cancelled',fail:'error'},
+    recording:{'pip-enter':'recording-pip',stall:'stalled',ended:'finishing',
+      cancel:'cancelled',fail:'error'},
+    'recording-pip':{'pip-leave':'recording',stall:'stalled',ended:'finishing',
+      cancel:'cancelled',fail:'error'},
+    stalled:{resume:'recording','pip-enter':'stalled',cancel:'cancelled',
+      fail:'error'},
+    finishing:{done:'done',fail:'error'},
+    done:{reset:'idle'},cancelled:{reset:'idle'},error:{reset:'idle'}
+  };
+  return (table[state]&&table[state][event])||state;
+}
+// exportacao-estado-fim
 let recorder=null,chunks=[],resultBlob=null,resultUrl=null,resultName='',resultFile=null,
-    wakeLock=null,exportCancelled=false,drawRaf=0,exportStartedAt=0;
+    wakeLock=null,exportCancelled=false,drawRaf=0,exportStartedAt=0,
+    exportState='idle',exportLive=false,lastFrameMediaTime=-1,lastFrameAt=0,
+    stallNotified=false,lastMediaSessionPct=-1;
+function setExportState(event){ exportState=exportTransition(exportState,event);
+  return exportState; }
+function pipSupported(){ return !!(document.pictureInPictureEnabled&&
+  vid.requestPictureInPicture&&!vid.disablePictureInPicture); }
+function inPiP(){ return document.pictureInPictureElement===vid; }
+async function enterPiP(){
+  if(inPiP()) return true;
+  if(!pipSupported()) return false;
+  try{ await vid.requestPictureInPicture(); return true; }
+  catch(e){ return false; }
+}
+async function exitPiP(){
+  if(!inPiP()) return;
+  try{ await document.exitPictureInPicture(); }catch(e){}
+}
+function progHint(msg){ $('progHint').textContent=msg||''; }
+async function notifyUser(title,body,tag){
+  try{
+    if(!('Notification' in window)||Notification.permission!=='granted') return;
+    const reg=await navigator.serviceWorker.ready;
+    await reg.showNotification(title,{body,tag:tag||'voz-de-estudio',
+      icon:'logo.svg',badge:'logo.svg',vibrate:[180,90,180],
+      renotify:true,data:{url:'./'}});
+  }catch(e){}
+}
+function setupMediaSession(){
+  if(!('mediaSession' in navigator)) return;
+  try{
+    navigator.mediaSession.metadata=new MediaMetadata({
+      title:'Tratando a voz… 0%',artist:'Vídeo com Voz de Estúdio',
+      album:videoName||'',
+      artwork:[{src:'logo.svg',sizes:'any',type:'image/svg+xml'}]});
+    navigator.mediaSession.playbackState='playing';
+    navigator.mediaSession.setActionHandler('play',()=>resumeExport());
+    navigator.mediaSession.setActionHandler('pause',()=>{ if(exportLive) vid.pause(); });
+    navigator.mediaSession.setActionHandler('stop',()=>cancelExport());
+    for(const a of ['seekbackward','seekforward','seekto','previoustrack','nexttrack'])
+      try{ navigator.mediaSession.setActionHandler(a,null); }catch(e){}
+  }catch(e){}
+}
+function updateMediaSession(p){
+  if(!('mediaSession' in navigator)||!navigator.mediaSession.metadata) return;
+  const pct=Math.round(p*100);
+  if(Math.abs(pct-lastMediaSessionPct)<2&&pct<100) return;
+  lastMediaSessionPct=pct;
+  try{ navigator.mediaSession.metadata.title='Tratando a voz… '+pct+'%';
+    navigator.mediaSession.playbackState=
+      exportState==='stalled'?'paused':'playing'; }catch(e){}
+}
+function clearMediaSession(){
+  if(!('mediaSession' in navigator)) return;
+  try{ navigator.mediaSession.metadata=null;
+    navigator.mediaSession.playbackState='none';
+    for(const a of ['play','pause','stop'])
+      navigator.mediaSession.setActionHandler(a,null);
+  }catch(e){}
+  lastMediaSessionPct=-1;
+}
 function pickMime(){
   const opts=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4',
     'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
@@ -1066,12 +1174,67 @@ async function requestWake(){
   try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{
-  if(exporting&&document.visibilityState==='visible') requestWake();
+  if(!exporting) return;
+  if(document.visibilityState==='visible'){ requestWake(); resumeExport(); }
+  else if(exportLive&&!inPiP()){
+    // saiu para outro app sem a janelinha: o Chrome para de apresentar
+    // frames; pausa limpa em vez de gravar quadro congelado
+    stallExport('hidden');
+  }
 });
+vid.addEventListener('enterpictureinpicture',()=>{
+  if(!exporting) return;
+  setExportState('pip-enter');
+  progHint('Janelinha aberta: pode usar outros apps. Não feche a janelinha nem bloqueie a tela.');
+  resumeExport();
+});
+vid.addEventListener('leavepictureinpicture',()=>{
+  if(!exporting) return;
+  setExportState('pip-leave');
+  if(document.visibilityState!=='visible'&&exportLive) stallExport('pip-closed');
+  else progHint('');
+});
+/* pausa limpa: gravação e vídeo param juntos; nada entra no arquivo
+   enquanto estiver pausado (sem buraco, sem quadro congelado) */
+function stallExport(reason){
+  if(!exportLive||exportState==='stalled') return;
+  setExportState('stall');
+  if(recorder&&recorder.state==='recording'){ try{ recorder.pause(); }catch(e){} }
+  if(!vid.paused&&!vid.ended) vid.pause();
+  progHint('Tratamento pausado para não perder qualidade. Volte ao app (ou reabra a janelinha) que ele continua de onde parou.');
+  updateMediaSession(isFinite(vid.duration)&&vid.duration>0
+    ?vid.currentTime/vid.duration:0);
+  if(document.visibilityState!=='visible'&&!stallNotified){
+    stallNotified=true;
+    notifyUser('Tratamento pausado',
+      'Volte ao Vídeo com Voz de Estúdio para continuar de onde parou.',
+      'voz-de-estudio-pausa');
+  }
+}
+async function resumeExport(){
+  if(!exportLive) return;
+  if(ac&&ac.state==='suspended'){ try{ await ac.resume(); }catch(e){} }
+  if(exportState!=='stalled') return;
+  if(document.visibilityState!=='visible'&&!inPiP()) return; // espera voltar
+  setExportState('resume');
+  if(inPiP()) setExportState('pip-enter');
+  stallNotified=false;
+  lastFrameAt=performance.now(); lastFrameMediaTime=vid.currentTime;
+  if(recorder&&recorder.state==='paused'){ try{ recorder.resume(); }catch(e){} }
+  progHint(inPiP()?'Janelinha aberta: pode usar outros apps.':'');
+  try{ await vid.play(); }catch(e){ stallExport('play-failed'); }
+}
+$('pipBtn').onclick=async()=>{
+  if(await enterPiP()){ /* o evento enterpictureinpicture atualiza a tela */ }
+  else toast('A janelinha flutuante não abriu neste aparelho. Fique nesta tela até terminar, ou permita o picture-in-picture nas configurações do Chrome.');
+};
 
 $('treatBtn').onclick=async()=>{
   if(exporting||!hasVideo) return;
   if(!window.MediaRecorder){ toast('Este navegador não grava vídeo (MediaRecorder). Use o Chrome atualizado.'); return; }
+  // permissão de notificação pedida no gesto; negar não impede o tratamento
+  if('Notification' in window&&Notification.permission==='default')
+    Notification.requestPermission().catch(()=>{});
   await initAudio();
   if(cfg.normalize&&(loud.state==='measuring'||loud.state==='pendingGesture')&&loud.pending){
     toast('Medindo o volume antes de tratar…');
@@ -1079,22 +1242,38 @@ $('treatBtn').onclick=async()=>{
       new Promise(ok=>setTimeout(ok,30000))]); // não trava para sempre
     applyAudioParams();
   }
-  exporting=true; exportCancelled=false;
+  exporting=true; exportCancelled=false; exportLive=false;
+  exportState='idle'; setExportState('start'); stallNotified=false;
   setAB(true);                       // exporta sempre o tratado
   monitorGain.gain.value=0;          // sem som no alto-falante durante o processo
   $('treatBtn').disabled=true; $('playBtn').disabled=true; $('seek').disabled=true;
   $('progressOverlay').classList.add('on');
+  $('pipBtn').classList.toggle('on',pipSupported());
+  progHint(pipSupported()?'':'Este aparelho não abriu a janelinha flutuante: fique nesta tela até terminar.');
   setProgress(0);
+  setupMediaSession();
   await requestWake();
 
-  // resolução original, teto 1080x1920 mantendo proporção (sem esticar)
+  // resolução original, teto 1080x1920 mantendo proporção (sem esticar) —
+  // idêntico à v4: sair da tela não custa qualidade
   const vw=vid.videoWidth||720, vh=vid.videoHeight||1280;
   const scale=Math.min(1,1080/vw,1920/vh);
   const cw=Math.max(2,Math.round(vw*scale/2)*2), ch=Math.max(2,Math.round(vh*scale/2)*2);
   const canvas=document.createElement('canvas'); canvas.width=cw; canvas.height=ch;
   const ctx=canvas.getContext('2d');
-  const draw=()=>{ ctx.drawImage(vid,0,0,cw,ch);
-    if(exporting) drawRaf=requestAnimationFrame(draw); };
+  lastFrameMediaTime=-1; lastFrameAt=performance.now();
+  const drawFrame=()=>{ ctx.drawImage(vid,0,0,cw,ch);
+    lastFrameMediaTime=vid.currentTime; lastFrameAt=performance.now(); };
+  const draw=()=>{
+    if(!exporting) return;
+    if(vid.requestVideoFrameCallback){
+      // frame apresentado (na tela ou na janelinha PiP): desenha esse frame
+      vid.requestVideoFrameCallback(()=>{ if(exporting){ drawFrame(); draw(); } });
+    }else{
+      drawFrame();
+      drawRaf=requestAnimationFrame(draw);
+    }
+  };
 
   vid.pause();
   if(vid.currentTime>0) await new Promise(ok=>{
@@ -1113,36 +1292,75 @@ $('treatBtn').onclick=async()=>{
   recorder.onstop=onExportStop;
   exportStartedAt=performance.now();
   recorder.start(1000);
+  exportLive=true;
   draw();
   try{ await vid.play(); }
   catch(e){ cancelExport(); toast('Não consegui tocar o vídeo para tratar.'); return; }
+  setExportState('play');
+  if(inPiP()) setExportState('pip-enter');
+  lastFrameAt=performance.now();
   vid.addEventListener('ended',onVideoEnded,{once:true});
 };
-function onVideoEnded(){ if(exporting&&recorder&&recorder.state!=='inactive') recorder.stop(); }
+function onVideoEnded(){
+  if(!exporting) return;
+  setExportState('ended');
+  if(recorder&&recorder.state!=='inactive') recorder.stop();
+}
 function setProgress(p){
   $('progFill').style.width=Math.round(p*100)+'%';
   $('progPct').textContent=Math.round(p*100)+'%';
+  updateMediaSession(p);
 }
-setInterval(()=>{ if(exporting&&isFinite(vid.duration)&&vid.duration>0)
-  setProgress(Math.min(1,vid.currentTime/vid.duration)); },250);
+/* vigia da exportação: progresso + detecção de pausa/falta de frames.
+   Timer em página oculta é estrangulado (~1x/s), o que basta para detectar
+   e pausar limpo; quem mantém o fluxo cheio é o PiP, não o timer. */
+setInterval(()=>{
+  if(!exporting) return;
+  if(isFinite(vid.duration)&&vid.duration>0)
+    setProgress(Math.min(1,vid.currentTime/vid.duration));
+  if(!exportLive||exportState==='stalled'||exportState==='finishing') return;
+  if(ac&&ac.state==='suspended') ac.resume().catch(()=>{});
+  const now=performance.now();
+  if(vid.paused&&!vid.ended&&now-exportStartedAt>1500){ stallExport('paused'); return; }
+  // vídeo tocando mas nenhum frame novo apresentado há >2,5 s (página oculta
+  // sem PiP, tela bloqueada): pausa limpa em vez de gravar quadro congelado
+  if(!vid.paused&&!vid.ended&&now-lastFrameAt>2500&&
+     vid.currentTime-lastFrameMediaTime>1.5) stallExport('no-frames');
+},500);
+vid.addEventListener('pause',()=>{
+  if(exportLive&&exportState!=='stalled'&&exportState!=='finishing'&&
+     !vid.ended&&performance.now()-exportStartedAt>1500)
+    stallExport('paused');
+});
+vid.addEventListener('play',()=>{
+  // retomou pelo botão da janelinha/notificação: a gravação retoma junto
+  if(exportLive&&exportState==='stalled') resumeExport();
+});
 $('cancelBtn').onclick=()=>cancelExport();
 function cancelExport(){
   if(!exporting) return;
   exportCancelled=true;
+  setExportState('cancel');
   vid.removeEventListener('ended',onVideoEnded);
   vid.pause();
   if(recorder&&recorder.state!=='inactive') recorder.stop(); else finishExportUI();
 }
 function finishExportUI(){
-  exporting=false; cancelAnimationFrame(drawRaf);
+  exporting=false; exportLive=false; cancelAnimationFrame(drawRaf);
   if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock=null; }
   if(monitorGain) monitorGain.gain.value=1;
+  clearMediaSession();
+  exitPiP();
+  progHint('');
+  $('pipBtn').classList.remove('on');
   $('progressOverlay').classList.remove('on');
   $('treatBtn').disabled=!hasVideo; $('playBtn').disabled=false; $('seek').disabled=false;
+  setExportState('reset');
 }
 async function onExportStop(){
   const elapsedMs=performance.now()-exportStartedAt;
   const wasCancelled=exportCancelled;
+  if(!wasCancelled) setExportState('done');
   finishExportUI();
   if(wasCancelled){ chunks=[]; toast('Tratamento cancelado. Nada foi salvo.'); return; }
   // MIME base, sem ";codecs=...": com o parâmetro de codec o Android recusa o
@@ -1164,6 +1382,11 @@ async function onExportStop(){
       ? ' • volume ≈ '+Math.round(loud.treatedLufs+loud.normGainDb+
           20*Math.log10(cfg.volume/100))+' LUFS' : '');
   $('resultOverlay').classList.add('on');
+  if(navigator.vibrate) navigator.vibrate([180,90,180]);
+  if(document.visibilityState!=='visible')
+    notifyUser('Vídeo tratado pronto',
+      resultName+' está pronto para compartilhar ou baixar.',
+      'voz-de-estudio-pronto');
 }
 $('shareBtn').onclick=()=>{
   if(!resultFile) return;

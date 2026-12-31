@@ -22,8 +22,14 @@ próprio celular; nenhum vídeo é enviado para servidor.
    trechos); o slider **Volume final** é só ajuste fino.
    As escolhas ficam salvas; **Restaurar padrão** volta à configuração de fábrica.
 5. **Tratar e salvar vídeo**: o tratamento leva o tempo do vídeo (tempo real,
-   no aparelho), com barra de progresso e botão cancelar. No fim,
-   **Compartilhar** ou **Baixar** o vídeo pronto.
+   no aparelho), com barra de progresso e botão cancelar. Para usar outros
+   apps enquanto trata, toque em **Janelinha flutuante** na tela de progresso
+   (Picture-in-Picture): o tratamento continua na janelinha por cima dos
+   outros apps, sem baixar resolução nem bitrate, e o app avisa com
+   notificação e vibração ao terminar. Não feche o app, não feche a
+   janelinha e não bloqueie a tela — se acontecer, o tratamento pausa
+   limpo (sem buraco nem quadro congelado no arquivo) e continua de onde
+   parou ao voltar. No fim, **Compartilhar** ou **Baixar** o vídeo pronto.
 
 ## Dica da lapela
 
@@ -99,3 +105,30 @@ lerem o tempo certo.
   (leitura marcada com “amostragem”, pico com margem extra de 1,5 dB). Se o
   navegador exigir um toque para tocar os trechos, a medição espera o play.
   Só se a amostragem também falhar é que trata sem normalizar.
+
+- **v5** — **sair da tela durante o tratamento, sem perder qualidade**
+  (resolução, bitrates e cadeia de áudio idênticos aos da v4; continua em
+  tempo real). Botão **Janelinha flutuante** na tela de progresso entra em
+  Picture-in-Picture do vídeo: com a janelinha aberta dá para usar outros
+  apps e o tratamento segue em velocidade cheia (desenho dirigido por
+  `requestVideoFrameCallback`, que dispara para frame apresentado também
+  no PiP). Vigia de exportação: página oculta sem PiP, janelinha fechada,
+  tela bloqueada, vídeo pausado ou frames parados viram **pausa limpa**
+  (`MediaRecorder.pause` + vídeo pausado juntos, máquina de estados
+  testada em Node) com retomada automática ao voltar/reabrir a janelinha —
+  nunca quadro congelado ou vídeo aos pulos no arquivo. Media Session
+  mostra o progresso na notificação do sistema (play/pause/stop
+  funcionais); permissão de notificação é pedida no toque em **Tratar** e,
+  se concedida, avisa "pausado" e "pronto" via service worker
+  (`showNotification`, toque volta ao app), com vibração ao concluir.
+  Limites honestos: fechar o app encerra o processo, bloquear a tela
+  pausa até voltar, e o Android pode matar o processo em segundo plano
+  sob pressão de memória — não é background total. **Acelerar além do
+  tempo real ficou para uma próxima versão**: o caminho é WebCodecs +
+  demux/mux MP4 (idealmente copiando a faixa de vídeo sem reencodar e
+  trocando só o áudio tratado offline), mas exige biblioteca de
+  demux/mux via CDN, tratar rotação/VFR/codecs e o arquivo gigante em
+  memória, sem baixar qualidade — arriscado demais para entrar sem um
+  teste dedicado no aparelho com vídeo curto primeiro, mantendo o caminho
+  atual como reserva. `playbackRate` maior foi descartado: encurtaria o
+  arquivo e deformaria a voz.
