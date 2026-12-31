@@ -41,11 +41,14 @@ header .spacer{flex:1}
   background:#000;border:1px solid var(--line);aspect-ratio:9/12;max-height:58dvh;
   display:flex;align-items:center;justify-content:center}
 #stage.hasVideo{aspect-ratio:auto}
-#vid{width:100%;height:100%;max-height:58dvh;object-fit:contain;background:#000;display:none}
+#vid{width:100%;height:auto;max-height:62dvh;object-fit:contain;background:#000;display:none}
 #stage.hasVideo #vid{display:block}
-#emptyState{text-align:center;padding:26px 24px;max-width:420px}
+/* com vídeo carregado, o texto de apresentação some: o vídeo ocupa o quadro
+   inteiro, sem nada espremendo ele para a esquerda */
+#stage.hasVideo #emptyState{display:none}
+#emptyState{text-align:center;padding:20px 22px;max-width:420px}
 #emptyState img{width:64px;height:64px;border-radius:16px;margin-bottom:14px}
-#emptyState h1{font-size:23px;margin:0 0 8px;line-height:1.2}
+#emptyState h1{font-size:21px;margin:0 0 8px;line-height:1.2}
 #emptyState p{color:var(--muted);font-size:14.5px;line-height:1.5;margin:0 0 6px}
 #emptyState .priv{color:var(--ok);font-weight:600}
 #pickBtn{margin-top:16px;background:var(--salmon);color:#fff;font-weight:800;
@@ -99,6 +102,8 @@ section{padding:14px 14px 0}
 #loudRow{display:none;padding:7px 14px 0;font-size:12.5px;color:var(--muted)}
 #loudRow.on{display:block}
 #loudRow b{color:var(--cyan);font-variant-numeric:tabular-nums}
+#privLine{display:none;padding:6px 14px 0;font-size:11.5px;color:var(--muted);text-align:center}
+#privLine.on{display:block}
 .toggleRow{display:flex;align-items:center;gap:10px;padding:11px 0 9px;border-bottom:1px solid #232325}
 .toggleRow .lab{flex:1;font-size:13.5px;font-weight:600}
 .toggleRow .hint{font-size:11.5px;color:var(--muted);margin-top:1px;font-weight:400}
@@ -195,6 +200,7 @@ section{padding:14px 14px 0}
   </div>
 </div>
 <div id="loudRow"></div>
+<div id="privLine">Tudo roda no seu celular — nenhum vídeo é enviado para servidor.</div>
 
 <section>
   <p class="secTitle">Preset</p>
@@ -257,7 +263,7 @@ section{padding:14px 14px 0}
   <p><b>Dica da lapela:</b> grave com o <b>antirruído da lapela desligado</b> e deixe o app limpar. É o que dá o melhor resultado.</p>
   <p>O app melhora muito o que já foi gravado — tira estouro, chiado e fundo — mas não recupera o que o antirruído da lapela já apagou da voz. Por isso, da próxima gravação em diante: antirruído desligado, lapela mais baixa no peito (15–20 cm da boca) e tratamento aqui.</p>
   <p>Use o botão <b>Original × Tratado</b> para comparar ouvindo, sem reiniciar o vídeo. O slider <b>Intensidade</b> é a força do tratamento: suba se a voz ainda estiver suja, desça se ficar artificial.</p>
-  <p><b>Normalizar volume:</b> o app mede o volume percebido (loudness) da voz tratada e ajusta sozinho para ≈ <b>−14 LUFS</b>, o padrão do TikTok/YouTube — assim nenhum vídeo sai baixinho nem alto demais, e o pico continua seguro. O slider <b>Volume final</b> vira só um ajuste fino por cima disso. Se não der para medir (vídeo muito longo ou formato estranho), o tratamento segue normal, sem normalizar.</p>
+  <p><b>Normalizar volume:</b> o app mede o volume percebido (loudness) da voz tratada e ajusta sozinho para ≈ <b>−14 LUFS</b>, o padrão do TikTok/YouTube — assim nenhum vídeo sai baixinho nem alto demais, e o pico continua seguro. O slider <b>Volume final</b> vira só um ajuste fino por cima disso. Em arquivo grande ou que o navegador não decodifica inteiro, a medição é feita por amostragem: o app ouve trechos espalhados do vídeo (mudo, em segundo plano) e estima o volume — a leitura mostra “(amostragem)”. Só se nem assim der para medir é que o tratamento segue sem normalizar.</p>
   <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
   <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
 </div>
@@ -296,7 +302,7 @@ function fmtTime(s){ if(!isFinite(s)||s<0)s=0; s=Math.round(s);
 
 /* ---------------- configurações / presets ---------------- */
 const PRESETS={
-  estudio:{intensity:70,bass:60,clarity:55,harsh:45,noise:45,volume:100},
+  estudio:{intensity:70,bass:75,clarity:55,harsh:65,noise:45,volume:100},
   limpeza:{intensity:90,bass:45,clarity:65,harsh:55,noise:85,volume:100},
   natural:{intensity:35,bass:35,clarity:40,harsh:25,noise:25,volume:100},
   // vídeo antigo gravado com antirruído da lapela: menos presença (que realça
@@ -443,7 +449,10 @@ class VozGate extends AudioWorkletProcessor{
 registerProcessor('voz-gate',VozGate);`;
 
 async function initAudio(){
-  if(ac){ if(ac.state==='suspended') await ac.resume(); return; }
+  if(ac){ if(ac.state==='suspended') await ac.resume();
+    if(loud.state==='pendingGesture'&&loud.file&&!exporting)
+      analyzeLoudness(loud.file);
+    return; }
   ac=new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});
   srcNode=ac.createMediaElementSource(vid); // uma vez só: o elemento é reutilizado
   dryGain=ac.createGain(); wetIn=ac.createGain(); wetGain=ac.createGain();
@@ -604,15 +613,48 @@ function measureLoudness(channels,fs){
       blockPow[b]+=sum/block;
     }
   }
+  return {lufs:gatedLufsFromBlocks(blockPow),
+    peakDb:peak>0?20*Math.log10(peak):-Infinity};
+}
+// loudness integrado a partir das potências de blocos de 400 ms (ponderação
+// K já aplicada, soma dos canais), com gating BS.1770: absoluto -70 LUFS e
+// relativo -10 LU abaixo da média dos blocos acima do absoluto.
+function gatedLufsFromBlocks(blockPow){
   const toLufs=p=>-0.691+10*Math.log10(p);
-  // gating: absoluto -70 LUFS, depois relativo -10 LU abaixo da média
   let kept=[...blockPow].filter(p=>p>0&&toLufs(p)>-70);
-  if(!kept.length) return {lufs:-Infinity,peakDb:peak>0?20*Math.log10(peak):-Infinity};
+  if(!kept.length) return -Infinity;
   let mean=kept.reduce((a,b)=>a+b,0)/kept.length;
   const rel=toLufs(mean)-10;
   kept=kept.filter(p=>toLufs(p)>rel);
+  if(!kept.length) return -Infinity;
   mean=kept.reduce((a,b)=>a+b,0)/kept.length;
-  return {lufs:toLufs(mean),peakDb:peak>0?20*Math.log10(peak):-Infinity};
+  return toLufs(mean);
+}
+// estimativa por amostragem (plano B): trechos = lista de trechos ouvidos,
+// cada um com as potências médias (K, soma dos canais) por segmento de
+// 100 ms. Blocos de 400 ms são montados só dentro de cada trecho (nunca
+// cruzando a emenda entre trechos) e passam pelo mesmo gating da medição
+// completa — a estimativa representa o vídeo todo se os trechos forem
+// espalhados e a voz for razoavelmente homogênea.
+function estimateSampledLoudness(trechos){
+  const blocks=[];
+  for(const seg of trechos)
+    for(let i=0;i+4<=seg.length;i++)
+      blocks.push((seg[i]+seg[i+1]+seg[i+2]+seg[i+3])/4);
+  return {lufs:gatedLufsFromBlocks(blocks),blocks:blocks.length};
+}
+// plano de amostragem: trechos de 1,6 s espalhados (6–12, conforme a
+// duração; total ouvido ≤ ~19 s). Vídeo curto (≤16 s) é ouvido inteiro.
+function samplePlan(duration){
+  if(!isFinite(duration)||duration<=0) return [];
+  if(duration<=16) return [{start:0,len:duration}];
+  const len=1.6, n=Math.max(6,Math.min(12,Math.round(duration/30)));
+  const plan=[];
+  for(let i=0;i<n;i++){
+    const center=(i+0.5)/n*duration;
+    plan.push({start:Math.max(0,Math.min(duration-len,center-len/2)),len});
+  }
+  return plan;
 }
 // ganho de normalização (dB) respeitando limites e teto de pico pré-limiter
 function computeNormGainDb(measuredLufs,peakDb){
@@ -625,13 +667,19 @@ function computeNormGainDb(measuredLufs,peakDb){
 // loudness-fim
 
 const loud={state:'idle',origLufs:null,treatedLufs:null,normGainDb:0,
-  normGainLin:1,buffer:null,file:null,token:0,pending:null,debounce:0};
+  normGainLin:1,buffer:null,file:null,token:0,pending:null,debounce:0,
+  mode:null,sampled:false};
 function updateLoudRow(){
   const row=$('loudRow');
   if(!hasVideo){ row.classList.remove('on'); return; }
   row.classList.add('on');
   const fmt=v=>isFinite(v)?String(Math.round(v)).replace('-','−'):'—';
-  if(loud.state==='measuring'){ row.textContent='Medindo o volume do vídeo…'; return; }
+  if(loud.state==='measuring'){ row.textContent=loud.mode==='sample'
+    ?'Medindo o volume por amostragem (trechos do vídeo, em segundo plano)…'
+    :'Medindo o volume do vídeo…'; return; }
+  if(loud.state==='pendingGesture'){
+    row.textContent='Volume será medido ao tocar em play (o navegador exige um toque para ouvir os trechos).';
+    return; }
   if(loud.state==='unavailable'){
     row.textContent='Não deu para medir o volume deste vídeo — tratamento normal, sem normalizar.';
     return;
@@ -640,7 +688,8 @@ function updateLoudRow(){
   const trimDb=20*Math.log10(cfg.volume/100);
   const finalLufs=loud.treatedLufs+(cfg.normalize?loud.normGainDb:0)+trimDb;
   row.innerHTML='Volume: original ≈ <b>'+fmt(loud.origLufs)+' LUFS</b> → final ≈ <b>'+
-    fmt(finalLufs)+' LUFS</b>'+(cfg.normalize?' (normalizado)':' (normalização desligada)');
+    fmt(finalLufs)+' LUFS</b>'+(cfg.normalize?' (normalizado':' (normalização desligada')+
+    (loud.sampled?', amostragem':'')+')';
 }
 async function decodeForLoudness(file){
   // decodifica já a 24 kHz: memória leve e precisão de sobra para loudness
@@ -682,31 +731,49 @@ async function renderTreatedOffline(buf){
 async function analyzeLoudness(file){
   const token=++loud.token;
   loud.state='measuring'; loud.buffer=null; loud.normGainDb=0; loud.normGainLin=1;
+  loud.sampled=false; loud.mode=null;
   updateLoudRow(); applyAudioParams();
   loud.pending=(async()=>{
     try{
-      if(file.size>300*1048576) throw new Error('arquivo grande demais para medir');
-      const buf=await decodeForLoudness(file);
-      if(token!==loud.token) return;
-      if(buf.duration>1200) throw new Error('vídeo longo demais para medir');
-      loud.buffer=buf;
-      const chans=[]; for(let i=0;i<buf.numberOfChannels;i++) chans.push(buf.getChannelData(i));
-      loud.origLufs=measureLoudness(chans,buf.sampleRate).lufs;
-      await measureTreated(token);
+      // Plano A (medição completa): decodifica a 24 kHz e renderiza a cadeia
+      // offline. Limites por memória: arquivo até 300 MB e vídeo até 10 min
+      // (buffer decodificado ≈115 MB + renderizado outro tanto; acima disso
+      // o celular pode matar a aba). Fora dos limites, ou se o decode
+      // falhar, cai para o plano B em vez de desistir de normalizar.
+      const dur=vid.duration;
+      if(file.size<=300*1048576&&!(isFinite(dur)&&dur>600)){
+        try{
+          const buf=await decodeForLoudness(file);
+          if(token!==loud.token) return;
+          if(buf.duration>600) throw new Error('vídeo longo demais para decodificar');
+          loud.buffer=buf; loud.mode='decode';
+          const chans=[]; for(let i=0;i<buf.numberOfChannels;i++) chans.push(buf.getChannelData(i));
+          loud.origLufs=measureLoudness(chans,buf.sampleRate).lufs;
+          if(await measureTreated(token)) return;
+          if(token!==loud.token) return;
+        }catch(e){ if(token!==loud.token) return; /* cai para o plano B */ }
+      }
+      // Plano B: amostragem por trechos (arquivo grande / decode falhou)
+      loud.buffer=null; loud.mode='sample'; loud.state='measuring';
+      updateLoudRow();
+      await measureBySampling(token);
     }catch(e){
       if(token!==loud.token) return;
-      loud.state='unavailable'; loud.normGainDb=0; loud.normGainLin=1;
+      loud.normGainDb=0; loud.normGainLin=1;
+      // ouvir trechos exige gesto do usuário (política de autoplay): mede
+      // assim que ele tocar em play/tratar, sem mostrar erro
+      loud.state=(e&&e.gesture)?'pendingGesture':'unavailable';
       updateLoudRow(); applyAudioParams();
     }
   })();
   return loud.pending;
 }
 async function measureTreated(token){
-  if(!loud.buffer) return;
+  if(!loud.buffer) return false;
   loud.state='measuring'; updateLoudRow();
   try{
     const rendered=await renderTreatedOffline(loud.buffer);
-    if(token!==loud.token) return;
+    if(token!==loud.token) return false;
     const chans=[]; for(let i=0;i<rendered.numberOfChannels;i++) chans.push(rendered.getChannelData(i));
     const m=measureLoudness(chans,rendered.sampleRate);
     loud.treatedLufs=m.lufs;
@@ -714,16 +781,207 @@ async function measureTreated(token){
     loud.normGainLin=Math.pow(10,loud.normGainDb/20);
     loud.state=isFinite(m.lufs)?'ready':'unavailable';
   }catch(e){
-    if(token!==loud.token) return;
+    if(token!==loud.token) return false;
     loud.state='unavailable'; loud.normGainDb=0; loud.normGainLin=1;
   }
   updateLoudRow(); applyAudioParams();
+  return loud.state==='ready';
 }
 function scheduleMeasure(){
-  if(!loud.buffer||exporting) return;
+  if(exporting||(!loud.buffer&&loud.mode!=='sample')) return;
   clearTimeout(loud.debounce);
   loud.debounce=setTimeout(()=>{ const token=++loud.token;
-    loud.pending=measureTreated(token); },600);
+    loud.state='measuring'; updateLoudRow();
+    loud.pending=(async()=>{
+      try{
+        if(loud.buffer){ await measureTreated(token); }
+        else await measureBySampling(token);
+      }catch(e){
+        if(token!==loud.token) return;
+        loud.normGainDb=0; loud.normGainLin=1;
+        loud.state=(e&&e.gesture)?'pendingGesture':'unavailable';
+        updateLoudRow(); applyAudioParams();
+      }
+    })();
+  },600);
+}
+
+
+/* ---- plano B: medição por amostragem (arquivo grande / decode falhou) ----
+   Um segundo elemento de vídeo (mesmo arquivo, invisível) toca trechos
+   espalhados em velocidade normal, mudo para o usuário (ganho zero na
+   saída), passando por uma cópia da cadeia tratada. Um worklet medidor
+   calcula a potência ponderada K por segmento de 100 ms do tratado (antes
+   do limiter, sem volume/normalização, igual à medição offline) e do
+   original; a estimativa usa o mesmo gating da medição completa. A prévia
+   do usuário não é interrompida. */
+const METER_WORKLET=`
+class VozMeter extends AudioWorkletProcessor{
+  constructor(){ super();
+    this.enabled=false; this.segLen=Math.max(1,Math.round(sampleRate/10));
+    this.count=0; this.pow=[0,0]; this.peak=0; this.st=[[],[]];
+    const shelf=(f0,G,Q)=>{ const K=Math.tan(Math.PI*f0/sampleRate),Vh=Math.pow(10,G/20),
+        Vb=Math.pow(Vh,0.4996667741545416),a0=1+K/Q+K*K;
+      return {b:[(Vh+Vb*K/Q+K*K)/a0,2*(K*K-Vh)/a0,(Vh-Vb*K/Q+K*K)/a0],
+              a:[1,2*(K*K-1)/a0,(1-K/Q+K*K)/a0]}; };
+    const hp=(f0,Q)=>{ const K=Math.tan(Math.PI*f0/sampleRate),a0=1+K/Q+K*K;
+      return {b:[1,-2,1],a:[1,2*(K*K-1)/a0,(1-K/Q+K*K)/a0]}; };
+    this.coeffs=[shelf(1681.974450955533,3.999843853973347,0.7071752369554196),
+                 hp(38.13547087602444,0.5003270373238773)];
+    this.port.onmessage=e=>{
+      if(e.data==='start'){ this.enabled=true; this.count=0;
+        this.pow=[0,0]; this.peak=0; this.st=[[],[]]; }
+      if(e.data==='stop'){ this.enabled=false; } };
+  }
+  process(inputs){
+    if(!this.enabled) return true;
+    const frames=(inputs[0]&&inputs[0][0])?inputs[0][0].length:128;
+    const s1=this.coeffs[0], s2=this.coeffs[1];
+    for(let i=0;i<frames;i++){
+      for(let inp=0;inp<2;inp++){
+        const chs=inputs[inp]; if(!chs||!chs.length) continue;
+        for(let ch=0;ch<chs.length;ch++){
+          const x=chs[ch][i];
+          if(inp===0){ const ax=Math.abs(x); if(ax>this.peak)this.peak=ax; }
+          let st=this.st[inp][ch];
+          if(!st) st=this.st[inp][ch]=[0,0,0,0,0,0,0,0];
+          const y=s1.b[0]*x+s1.b[1]*st[0]+s1.b[2]*st[1]-s1.a[1]*st[2]-s1.a[2]*st[3];
+          st[1]=st[0]; st[0]=x; st[3]=st[2]; st[2]=y;
+          const v=s2.b[0]*y+s2.b[1]*st[4]+s2.b[2]*st[5]-s2.a[1]*st[6]-s2.a[2]*st[7];
+          st[5]=st[4]; st[4]=y; st[7]=st[6]; st[6]=v;
+          this.pow[inp]+=v*v;
+        }
+      }
+      if(++this.count>=this.segLen){
+        this.port.postMessage({t:this.pow[0]/this.segLen,
+          o:this.pow[1]/this.segLen,peak:this.peak});
+        this.count=0; this.pow=[0,0]; this.peak=0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('voz-meter',VozMeter);`;
+
+let sampleVid=null, sampleNodes=null;
+async function ensureSampleChain(){
+  await initAudio();
+  if(sampleNodes) return sampleNodes;
+  sampleVid=document.createElement('video');
+  sampleVid.playsInline=true; sampleVid.preload='auto';
+  const src=ac.createMediaElementSource(sampleVid);
+  const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=75; hp.Q.value=0.7;
+  const mk=(type,freq,q)=>{ const f=ac.createBiquadFilter(); f.type=type;
+    f.frequency.value=freq; if(q)f.Q.value=q; return f; };
+  const nodes={src,hp,bass:mk('lowshelf',120),mud:mk('peaking',300,0.9),
+    presence:mk('peaking',4000,0.8),air:mk('highshelf',10000),
+    comp:ac.createDynamicsCompressor(),gain:ac.createGain(),
+    limiter:ac.createDynamicsCompressor(),gate:null,meter:null};
+  nodes.limiter.threshold.value=-4.5; nodes.limiter.knee.value=2;
+  nodes.limiter.ratio.value=20; nodes.limiter.attack.value=0.001;
+  nodes.limiter.release.value=0.25;
+  let head=hp;
+  try{ // mesmo gate da cadeia principal (processador já registrado nela;
+       // se não estiver, registra agora; se falhar, mede sem o gate)
+    try{ nodes.gate=new AudioWorkletNode(ac,'voz-gate',
+      {numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]}); }
+    catch(e){
+      const url=URL.createObjectURL(new Blob([GATE_WORKLET],{type:'application/javascript'}));
+      await ac.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      nodes.gate=new AudioWorkletNode(ac,'voz-gate',
+        {numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});
+    }
+    hp.connect(nodes.gate); head=nodes.gate;
+  }catch(e){ nodes.gate=null; }
+  const murl=URL.createObjectURL(new Blob([METER_WORKLET],{type:'application/javascript'}));
+  await ac.audioWorklet.addModule(murl); URL.revokeObjectURL(murl);
+  nodes.meter=new AudioWorkletNode(ac,'voz-meter',
+    {numberOfInputs:2,numberOfOutputs:1,outputChannelCount:[2]});
+  const mute=ac.createGain(); mute.gain.value=0; // mudo para o usuário
+  src.connect(hp); head.connect(nodes.bass); nodes.bass.connect(nodes.mud);
+  nodes.mud.connect(nodes.presence); nodes.presence.connect(nodes.air);
+  nodes.air.connect(nodes.comp); nodes.comp.connect(nodes.gain);
+  nodes.gain.connect(nodes.meter,0,0);   // tratado, antes do limiter
+  nodes.gain.connect(nodes.limiter); nodes.limiter.connect(mute);
+  src.connect(nodes.meter,0,1);          // original
+  nodes.meter.connect(mute); mute.connect(ac.destination);
+  sampleNodes=nodes;
+  return nodes;
+}
+function applySampleParams(){
+  if(!sampleNodes) return;
+  const v=chainValues(cfg), n=sampleNodes;
+  n.bass.gain.value=v.bass; n.mud.gain.value=v.mud;
+  n.presence.gain.value=v.presence; n.air.gain.value=v.air;
+  n.comp.threshold.value=v.compThr; n.comp.ratio.value=v.compRatio;
+  n.comp.knee.value=18; n.comp.attack.value=0.004; n.comp.release.value=0.18;
+  n.gain.gain.value=v.makeup; // sem volume, sem normalização (igual ao offline)
+  if(n.gate){
+    n.gate.parameters.get('threshold').value=v.gateThr;
+    n.gate.parameters.get('floor').value=v.gateFloor;
+    n.gate.parameters.get('softClip').value=v.softClip;
+    n.gate.parameters.get('deess').value=v.deess;
+    n.gate.parameters.get('harsh').value=v.harsh;
+  }
+}
+const sleepMs=ms=>new Promise(ok=>setTimeout(ok,ms));
+function gestureError(){ const e=new Error('precisa de gesto do usuário');
+  e.gesture=true; return e; }
+async function measureBySampling(token){
+  const plan=samplePlan(vid.duration);
+  if(!plan.length||!fileUrl) throw new Error('sem duração para amostrar');
+  const nodes=await ensureSampleChain();
+  if(token!==loud.token) return;
+  if(ac.state!=='running') throw gestureError();
+  applySampleParams();
+  if(sampleVid.dataset.url!==fileUrl){
+    sampleVid.dataset.url=fileUrl; sampleVid.src=fileUrl; sampleVid.load();
+    await Promise.race([
+      new Promise(ok=>sampleVid.addEventListener('loadedmetadata',ok,{once:true})),
+      sleepMs(10000)]);
+    if(token!==loud.token) return;
+    if(sampleVid.readyState<1) throw new Error('não carregou para amostrar');
+  }
+  const trechosT=[], trechosO=[]; let peak=0;
+  try{
+    for(const seg of plan){
+      if(token!==loud.token) return;
+      if(Math.abs(sampleVid.currentTime-seg.start)>0.05){
+        await Promise.race([
+          new Promise(ok=>sampleVid.addEventListener('seeked',ok,{once:true})),
+          (sampleVid.currentTime=seg.start,sleepMs(5000))]);
+        if(token!==loud.token) return;
+      }
+      const curT=[], curO=[];
+      nodes.meter.port.onmessage=e=>{ curT.push(e.data.t); curO.push(e.data.o);
+        if(e.data.peak>peak) peak=e.data.peak; };
+      nodes.meter.port.postMessage('start');
+      sampleVid.playbackRate=1; // velocidade normal: não distorce a medição
+      try{ await sampleVid.play(); }
+      catch(e){ nodes.meter.port.postMessage('stop'); throw gestureError(); }
+      await sleepMs(seg.len*1000);
+      sampleVid.pause();
+      nodes.meter.port.postMessage('stop');
+      await sleepMs(80); // deixa as últimas mensagens do medidor chegarem
+      if(token!==loud.token) return;
+      // descarta o 1º segmento (100 ms de acomodação do seek/gate)
+      trechosT.push(curT.slice(1)); trechosO.push(curO.slice(1));
+    }
+  }finally{
+    if(sampleVid) sampleVid.pause();
+    if(nodes.meter) nodes.meter.port.postMessage('stop');
+  }
+  const mt=estimateSampledLoudness(trechosT);
+  const mo=estimateSampledLoudness(trechosO);
+  if(!isFinite(mt.lufs)||mt.blocks<8) throw new Error('amostragem insuficiente');
+  loud.origLufs=mo.lufs; loud.treatedLufs=mt.lufs; loud.sampled=true;
+  // pico real pode estar fora dos trechos ouvidos: margem de 1,5 dB, e o
+  // limiter continua segurando o teto na exportação de qualquer forma
+  const peakDb=peak>0?20*Math.log10(peak)+1.5:-Infinity;
+  loud.normGainDb=computeNormGainDb(mt.lufs,peakDb);
+  loud.normGainLin=Math.pow(10,loud.normGainDb/20);
+  loud.state='ready';
+  updateLoudRow(); applyAudioParams();
 }
 
 /* ---------------- escolher / trocar vídeo ---------------- */
@@ -740,6 +998,8 @@ fileInput.addEventListener('change',()=>{
 function loadVideo(f){
   loud.file=f; loud.state='idle'; loud.origLufs=null; loud.treatedLufs=null;
   loud.normGainDb=0; loud.normGainLin=1; loud.token++;
+  loud.mode=null; loud.sampled=false; loud.buffer=null;
+  if(sampleVid) sampleVid.pause();
   vid.pause();
   if(fileUrl) URL.revokeObjectURL(fileUrl);
   fileUrl=URL.createObjectURL(f); videoName=f.name||'video';
@@ -750,7 +1010,7 @@ vid.addEventListener('loadedmetadata',async()=>{
   hasVideo=true;
   $('stage').classList.add('hasVideo');
   $('transport').classList.add('on'); $('abRow').classList.add('on');
-  $('fileRow').classList.add('on');
+  $('fileRow').classList.add('on'); $('privLine').classList.add('on');
   $('treatBtn').disabled=false;
   $('ctaNote').textContent='O tratamento leva o tempo do vídeo ('+fmtTime(vid.duration)+
     ') — deixe o app aberto na tela. Nada sai do celular.';
@@ -813,7 +1073,7 @@ $('treatBtn').onclick=async()=>{
   if(exporting||!hasVideo) return;
   if(!window.MediaRecorder){ toast('Este navegador não grava vídeo (MediaRecorder). Use o Chrome atualizado.'); return; }
   await initAudio();
-  if(cfg.normalize&&loud.state==='measuring'&&loud.pending){
+  if(cfg.normalize&&(loud.state==='measuring'||loud.state==='pendingGesture')&&loud.pending){
     toast('Medindo o volume antes de tratar…');
     await Promise.race([loud.pending,
       new Promise(ok=>setTimeout(ok,30000))]); // não trava para sempre

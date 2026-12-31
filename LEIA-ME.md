@@ -1,4 +1,4 @@
-# Vídeo com Voz de Estúdio v3
+# Vídeo com Voz de Estúdio v4
 
 Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem
 estourar) e salve o vídeo pronto para postar.
@@ -33,6 +33,8 @@ repositório público fica visível.
    intensidade, grave, clareza, suavizar aspereza, redução de ruído e volume.
    O **volume é normalizado automaticamente** para ≈ −14 LUFS (padrão
    TikTok/YouTube): todo vídeo sai no mesmo volume percebido, sem estourar.
+   O preset **Estúdio aveludado** já vem nos ajustes testados (70/75/55/65/
+   45/100); tocar nele ou em **Restaurar padrão** volta a esses números.
    Dá para desligar no interruptor **Normalizar volume (loudness)**; o
    slider **Volume final** é só um ajuste fino por cima.
 4. **Tratar e salvar vídeo** — leva o tempo do vídeo, em tempo real, com a
@@ -57,9 +59,11 @@ servidor. Sem login, sem conta, sem rastreamento.
   diminui menos que o fundo entre frases.
 - **Normalização de loudness** é uma medição aproximada (ponderação K com
   gating, feita no aparelho): o resultado fica perto de −14 LUFS, não é uma
-  medição de laboratório. Vídeo muito longo (>20 min), arquivo gigante
-  (>300 MB) ou formato que o navegador não decodifica: o app avisa e trata
-  sem normalizar, como antes.
+  medição de laboratório. Arquivo gigante (>300 MB), vídeo longo (>10 min)
+  ou formato que o navegador não decodifica inteiro: o app mede por
+  **amostragem** — ouve trechos espalhados do vídeo, mudo e em segundo
+  plano (a leitura mostra “amostragem”) — e normaliza do mesmo jeito. Só
+  se nem a amostragem funcionar é que trata sem normalizar, avisando.
 - A qualidade final (formato MP4/WebM, velocidade) depende do Chrome do
   aparelho; o app prefere MP4 e cai para WebM se o navegador não gravar MP4.
 
@@ -67,6 +71,6 @@ servidor. Sem login, sem conta, sem rastreamento.
 
 - `index.html` — o app inteiro (interface + lógica + cadeia de áudio).
 - `manifest.webmanifest` + `sw.js` — instalação como app e uso offline
-  (cache `videocomvozdeestudio-v3`).
+  (cache `videocomvozdeestudio-v4`).
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones do app.
 - `logo.svg` / `logo.png` — logotipo/símbolo (vetor e imagem).

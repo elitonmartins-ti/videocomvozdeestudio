@@ -18,7 +18,8 @@ próprio celular; nenhum vídeo é enviado para servidor.
    antigo gravado com antirruído, voz áspera/rouca) — e ajuste os sliders
    se quiser, incluindo **Suavizar aspereza**. O volume é normalizado
    automaticamente para ≈ −14 LUFS (interruptor **Normalizar volume**,
-   ligado por padrão); o slider **Volume final** é só ajuste fino.
+   ligado por padrão; em arquivo grande a medição é por amostragem de
+   trechos); o slider **Volume final** é só ajuste fino.
    As escolhas ficam salvas; **Restaurar padrão** volta à configuração de fábrica.
 5. **Tratar e salvar vídeo**: o tratamento leva o tempo do vídeo (tempo real,
    no aparelho), com barra de progresso e botão cancelar. No fim,
@@ -82,3 +83,19 @@ lerem o tempo certo.
   para medir (formato não decodificável, arquivo >300 MB ou vídeo >20 min),
   a normalização desliga sozinha com aviso discreto e o tratamento segue
   como na v2.
+
+- **v4** — ajustes a partir do teste no aparelho: preset **Estúdio
+  aveludado** com os números testados pelo usuário (intensidade 70, grave
+  75, clareza 55, suavizar aspereza 65, redução de ruído 45, volume 100,
+  normalização ligada); tela do play sem o texto de apresentação ao lado do
+  vídeo (ele some ao carregar o vídeo, que ocupa o quadro inteiro; a frase
+  de privacidade vira uma linha discreta abaixo dos controles); e **plano B
+  de medição de loudness por amostragem** — arquivo >300 MB, vídeo >10 min
+  ou decode que falha não desligam mais a normalização: um segundo elemento
+  de vídeo toca trechos espalhados (6–12 trechos de 1,6 s, velocidade
+  normal, mudo, em segundo plano, sem interromper a prévia) por uma cópia
+  da cadeia tratada, um worklet medidor calcula a potência ponderada K por
+  segmento de 100 ms e a estimativa usa o mesmo gating da medição completa
+  (leitura marcada com “amostragem”, pico com margem extra de 1,5 dB). Se o
+  navegador exigir um toque para tocar os trechos, a medição espera o play.
+  Só se a amostragem também falhar é que trata sem normalizar.
