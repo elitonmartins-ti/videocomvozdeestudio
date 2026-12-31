@@ -16,7 +16,9 @@ próprio celular; nenhum vídeo é enviado para servidor.
 4. Escolha o preset — **Estúdio aveludado** (padrão), **Limpeza forte**
    (ruído/robotizado), **Natural leve** ou **Recuperação suave** (vídeo
    antigo gravado com antirruído, voz áspera/rouca) — e ajuste os sliders
-   se quiser, incluindo **Suavizar aspereza**.
+   se quiser, incluindo **Suavizar aspereza**. O volume é normalizado
+   automaticamente para ≈ −14 LUFS (interruptor **Normalizar volume**,
+   ligado por padrão); o slider **Volume final** é só ajuste fino.
    As escolhas ficam salvas; **Restaurar padrão** volta à configuração de fábrica.
 5. **Tratar e salvar vídeo**: o tratamento leva o tempo do vídeo (tempo real,
    no aparelho), com barra de progresso e botão cancelar. No fim,
@@ -65,3 +67,18 @@ lerem o tempo certo.
   suave** para vídeos antigos com voz rouca/áspera, e teto do áudio mais
   conservador (limitador em −4,5 dB depois do ganho final; medidor só fica
   vermelho raspando 0 dB). Configurações salvas da v1 são migradas.
+
+- **v3** — **normalização de loudness** automática (inspirada no Auphonic):
+  ao escolher o vídeo, o app mede em segundo plano o volume percebido
+  (loudness integrado aproximado, ponderação K da BS.1770 com gating) da voz
+  já tratada — decodifica o áudio a 24 kHz e renderiza a mesma cadeia num
+  `OfflineAudioContext` — e aplica ganho automático para o alvo de
+  **−14 LUFS** (padrão TikTok/YouTube), limitado a ±12 dB e ao teto de pico
+  pré-limitador (−2,5 dB), sempre antes do limitador. A prévia já soa
+  normalizada e a exportação usa o mesmo ganho; mudar preset/sliders remede
+  (com debounce). Interruptor **Normalizar volume (loudness)** ligado por
+  padrão e salvo; leitura "original → final ≈ LUFS" na tela do play; o
+  slider **Volume final** vira ajuste fino sobre o normalizado. Se não der
+  para medir (formato não decodificável, arquivo >300 MB ou vídeo >20 min),
+  a normalização desliga sozinha com aviso discreto e o tratamento segue
+  como na v2.

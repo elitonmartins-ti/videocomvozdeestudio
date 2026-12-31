@@ -96,6 +96,19 @@ section{padding:14px 14px 0}
 .sliderRow .lab output{color:var(--cyan);font-variant-numeric:tabular-nums;font-weight:700}
 .sliderRow .hint{font-size:11.5px;color:var(--muted);margin-top:1px}
 .sliderRow input{width:100%;accent-color:var(--salmon);height:30px;margin:0}
+#loudRow{display:none;padding:7px 14px 0;font-size:12.5px;color:var(--muted)}
+#loudRow.on{display:block}
+#loudRow b{color:var(--cyan);font-variant-numeric:tabular-nums}
+.toggleRow{display:flex;align-items:center;gap:10px;padding:11px 0 9px;border-bottom:1px solid #232325}
+.toggleRow .lab{flex:1;font-size:13.5px;font-weight:600}
+.toggleRow .hint{font-size:11.5px;color:var(--muted);margin-top:1px;font-weight:400}
+.switch{position:relative;width:50px;height:29px;flex:0 0 auto}
+.switch input{opacity:0;width:100%;height:100%;margin:0;position:absolute;inset:0;cursor:pointer}
+.switch .track{position:absolute;inset:0;border-radius:99px;background:#3a3a3c;transition:.2s;pointer-events:none}
+.switch .track::after{content:'';position:absolute;top:3px;left:3px;width:23px;height:23px;
+  border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked + .track{background:var(--salmon)}
+.switch input:checked + .track::after{transform:translateX(21px)}
 #restoreBtn{margin-top:10px;font-size:13px;font-weight:700;color:var(--muted);
   border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:var(--panel)}
 
@@ -181,6 +194,7 @@ section{padding:14px 14px 0}
     <div id="meter"><div id="meterFill"></div></div>
   </div>
 </div>
+<div id="loudRow"></div>
 
 <section>
   <p class="secTitle">Preset</p>
@@ -195,6 +209,11 @@ section{padding:14px 14px 0}
 <section>
   <p class="secTitle">Ajustes finos</p>
   <div id="sliders">
+    <div class="toggleRow">
+      <div class="lab"><label for="normalizeToggle">Normalizar volume (loudness)</label>
+        <div class="hint">Deixa todo vídeo no mesmo volume percebido (≈ −14 LUFS, padrão TikTok/YouTube), sem estourar.</div></div>
+      <span class="switch"><input id="normalizeToggle" type="checkbox" checked><span class="track"></span></span>
+    </div>
     <div class="sliderRow">
       <div class="lab"><label for="sIntensity">Intensidade do tratamento</label><output id="oIntensity"></output></div>
       <div class="hint">Quanto o preset mexe na voz no geral.</div>
@@ -222,7 +241,7 @@ section{padding:14px 14px 0}
     </div>
     <div class="sliderRow">
       <div class="lab"><label for="sVolume">Volume final</label><output id="oVolume"></output></div>
-      <div class="hint">O limitador segura o pico para não estourar no TikTok.</div>
+      <div class="hint">Ajuste fino sobre o volume normalizado. O limitador segura o pico para não estourar no TikTok.</div>
       <input id="sVolume" type="range" min="50" max="150" step="1">
     </div>
   </div>
@@ -238,6 +257,7 @@ section{padding:14px 14px 0}
   <p><b>Dica da lapela:</b> grave com o <b>antirruído da lapela desligado</b> e deixe o app limpar. É o que dá o melhor resultado.</p>
   <p>O app melhora muito o que já foi gravado — tira estouro, chiado e fundo — mas não recupera o que o antirruído da lapela já apagou da voz. Por isso, da próxima gravação em diante: antirruído desligado, lapela mais baixa no peito (15–20 cm da boca) e tratamento aqui.</p>
   <p>Use o botão <b>Original × Tratado</b> para comparar ouvindo, sem reiniciar o vídeo. O slider <b>Intensidade</b> é a força do tratamento: suba se a voz ainda estiver suja, desça se ficar artificial.</p>
+  <p><b>Normalizar volume:</b> o app mede o volume percebido (loudness) da voz tratada e ajusta sozinho para ≈ <b>−14 LUFS</b>, o padrão do TikTok/YouTube — assim nenhum vídeo sai baixinho nem alto demais, e o pico continua seguro. O slider <b>Volume final</b> vira só um ajuste fino por cima disso. Se não der para medir (vídeo muito longo ou formato estranho), o tratamento segue normal, sem normalizar.</p>
   <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
   <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
 </div>
@@ -283,7 +303,7 @@ const PRESETS={
   // o áspero), suavizar aspereza alto, grave aveludado mantido, ruído moderado
   recuperacao:{intensity:65,bass:65,clarity:30,harsh:80,noise:55,volume:100}
 };
-const DEFAULTS={preset:'estudio',...PRESETS.estudio};
+const DEFAULTS={preset:'estudio',normalize:true,...PRESETS.estudio};
 let cfg={...DEFAULTS};
 try{ // chave nova (v2, novo nome do app); migra a salva na v1, completando o
   // slider novo com o padrão do preset que ele tinha escolhido
@@ -301,20 +321,27 @@ function syncUI(){
   document.querySelectorAll('.preset').forEach(b=>
     b.classList.toggle('active',b.dataset.preset===cfg.preset));
   for(const [key,sid,oid,suf] of SLIDERS){ $(sid).value=cfg[key]; $(oid).textContent=cfg[key]+suf; }
+  $('normalizeToggle').checked=!!cfg.normalize;
 }
 document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{
-  cfg={preset:b.dataset.preset,...PRESETS[b.dataset.preset]};
-  saveCfg(); syncUI(); applyAudioParams();
+  cfg={preset:b.dataset.preset,normalize:cfg.normalize,...PRESETS[b.dataset.preset]};
+  saveCfg(); syncUI(); applyAudioParams(); scheduleMeasure();
 });
 for(const [key,sid,oid,suf] of SLIDERS){
   $(sid).addEventListener('input',e=>{ cfg[key]=Number(e.target.value);
-    $(oid).textContent=cfg[key]+suf; saveCfg(); applyAudioParams(); });
+    $(oid).textContent=cfg[key]+suf; saveCfg(); applyAudioParams();
+    if(key!=='volume') scheduleMeasure(); else updateLoudRow(); });
 }
 $('restoreBtn').onclick=()=>{
   if(exporting){ toast('Espere o tratamento terminar para restaurar.'); return; }
   if(!confirm('Voltar preset e ajustes ao padrão de fábrica? O vídeo escolhido continua.')) return;
-  cfg={...DEFAULTS}; saveCfg(); syncUI(); applyAudioParams(); toast('Ajustes restaurados');
+  cfg={...DEFAULTS}; saveCfg(); syncUI(); applyAudioParams(); scheduleMeasure();
+  toast('Ajustes restaurados');
 };
+
+$('normalizeToggle').addEventListener('change',e=>{
+  cfg.normalize=e.target.checked; saveCfg(); applyAudioParams(); updateLoudRow();
+});
 
 /* ---------------- cadeia de áudio ----------------
    fonte (elemento de vídeo, criado uma única vez)
@@ -333,7 +360,7 @@ $('restoreBtn').onclick=()=>{
    Prévia e exportação usam exatamente a mesma cadeia. */
 let ac=null, srcNode=null, dryGain=null, wetIn=null, wetGain=null, bus=null,
     analyser=null, monitorGain=null, streamDest=null, gateNode=null, eq={},
-    comp=null, limiter=null, finalGain=null, treated=true, exporting=false;
+    comp=null, limiter=null, finalGain=null, normGain=null, treated=true, exporting=false;
 
 const GATE_WORKLET=`
 class VozGate extends AudioWorkletProcessor{
@@ -434,7 +461,7 @@ async function initAudio(){
   // bater no vermelho do medidor nem estourar na reencodificação do TikTok
   limiter.threshold.value=-4.5; limiter.knee.value=2; limiter.ratio.value=20;
   limiter.attack.value=0.001; limiter.release.value=0.25;
-  finalGain=ac.createGain();
+  finalGain=ac.createGain(); normGain=ac.createGain();
 
   // gate/expander + soft-clip + de-esser via AudioWorklet inline (Blob);
   // se o navegador não suportar, segue sem ele (EQ/comp/limiter continuam).
@@ -453,33 +480,47 @@ async function initAudio(){
   eq.presence.connect(eq.air); eq.air.connect(comp); comp.connect(finalGain);
   // ganho de compensação/volume ANTES do limiter: o limiter é o último da
   // cadeia e segura o teto de verdade (depois dele, nada empurra o pico)
-  finalGain.connect(limiter); limiter.connect(wetGain); wetGain.connect(bus);
+  // normalização de loudness entra ANTES do limiter: ele continua sendo o
+  // último e segura o teto; nenhum ganho empurra o pico depois dele
+  finalGain.connect(normGain); normGain.connect(limiter);
+  limiter.connect(wetGain); wetGain.connect(bus);
   bus.connect(analyser); bus.connect(monitorGain); monitorGain.connect(ac.destination);
   bus.connect(streamDest);
   applyAudioParams(); setAB(treated,true); startMeter();
 }
 
+// valores da cadeia a partir dos ajustes — usados igual na prévia/exportação
+// e na medição offline de loudness (que exclui volume e normalização)
+function chainValues(c){
+  const k=c.intensity/100, n=c.noise/100;
+  return { bass:(c.bass/100)*9*k, mud:-3.2*k, presence:(c.clarity/100)*6*k,
+    air:(c.clarity/100)*4.5*k-1*k, compThr:-10-14*k, compRatio:1.5+2.5*k,
+    makeup:1+0.5*k,
+    gateThr:-50+24*n*(0.7+0.3*k), gateFloor:Math.max(0.02,0.45-0.43*n),
+    softClip:0.25+0.65*k, deess:0.2+0.6*(c.clarity/100)*k,
+    harsh:(c.harsh/100)*(0.5+0.5*k) };
+}
 function applyAudioParams(){
   if(!ac) return;
-  const t=ac.currentTime, k=cfg.intensity/100;
-  const set=(p,v)=>p.setTargetAtTime(v,t,0.03);
-  set(eq.bass.gain, (cfg.bass/100)*9*k);                 // bass boost até ~+9 dB
-  set(eq.mud.gain, -3.2*k);                              // tira a "lama" ~300 Hz
-  set(eq.presence.gain, (cfg.clarity/100)*6*k);          // presença 4 kHz
-  set(eq.air.gain, (cfg.clarity/100)*4.5*k-1*k);         // ar suave, sem aspereza
-  set(comp.threshold, -10-14*k);                         // -10..-24 dB
-  set(comp.ratio, 1.5+2.5*k);                            // até 4:1
+  const t=ac.currentTime, v=chainValues(cfg);
+  const set=(p,val)=>p.setTargetAtTime(val,t,0.03);
+  set(eq.bass.gain, v.bass);                             // bass boost até ~+9 dB
+  set(eq.mud.gain, v.mud);                               // tira a "lama" ~300 Hz
+  set(eq.presence.gain, v.presence);                     // presença 4 kHz
+  set(eq.air.gain, v.air);                               // ar suave, sem aspereza
+  set(comp.threshold, v.compThr);                        // -10..-24 dB
+  set(comp.ratio, v.compRatio);                          // até 4:1
   comp.knee.value=18; comp.attack.value=0.004; comp.release.value=0.18;
   // ganho de compensação do compressor + volume do usuário, entrando no
   // limiter (teto -4,5 dB): volume percebido mantido, pico com margem
-  set(finalGain.gain, (1+0.5*k)*(cfg.volume/100));
+  set(finalGain.gain, v.makeup*(cfg.volume/100));
+  if(normGain) set(normGain.gain, cfg.normalize? loud.normGainLin : 1);
   if(gateNode){
-    const n=cfg.noise/100;
-    set(gateNode.parameters.get('threshold'), -50+24*n*(0.7+0.3*k)); // mais ruído = gate mais alto
-    set(gateNode.parameters.get('floor'), Math.max(0.02,0.45-0.43*n));
-    set(gateNode.parameters.get('softClip'), 0.25+0.65*k);
-    set(gateNode.parameters.get('deess'), 0.2+0.6*(cfg.clarity/100)*k);
-    set(gateNode.parameters.get('harsh'), (cfg.harsh/100)*(0.5+0.5*k));
+    set(gateNode.parameters.get('threshold'), v.gateThr); // mais ruído = gate mais alto
+    set(gateNode.parameters.get('floor'), v.gateFloor);
+    set(gateNode.parameters.get('softClip'), v.softClip);
+    set(gateNode.parameters.get('deess'), v.deess);
+    set(gateNode.parameters.get('harsh'), v.harsh);
   }
 }
 
@@ -513,6 +554,178 @@ function startMeter(){
   })();
 }
 
+
+/* ---------------- normalização de loudness (v3) ----------------
+   Inspirado no Auphonic: mede o volume percebido (loudness integrado,
+   ponderação K da BS.1770 com gating absoluto/relativo) do áudio TRATADO e
+   aplica ganho automático para o alvo de -14 LUFS (padrão TikTok/YouTube),
+   antes do limiter. A medição roda offline ao escolher o vídeo: decodifica
+   o áudio (decodeAudioData a 24 kHz, leve de memória) e renderiza a mesma
+   cadeia de tratamento num OfflineAudioContext, sem volume/normalização.
+   Se decodificar falhar (formato, vídeo gigante), a normalização desliga
+   sozinha com aviso discreto e o tratamento segue como na v2. */
+// loudness-inicio
+const LOUD_TARGET=-14;        // LUFS: padrão TikTok/YouTube
+const LOUD_MAX_GAIN_DB=12;    // não amplificar ruído de vídeo baixinho demais
+const LOUD_PEAK_CEIL_DB=-2.5; // pico pré-limiter após o ganho: margem segura
+function kWeightCoeffs(fs){
+  // estágio 1: shelf de presença; estágio 2: passa-alta (BS.1770)
+  const shelf=(f0,G,Q)=>{ const K=Math.tan(Math.PI*f0/fs),Vh=Math.pow(10,G/20),
+      Vb=Math.pow(Vh,0.4996667741545416),a0=1+K/Q+K*K;
+    return {b:[(Vh+Vb*K/Q+K*K)/a0,2*(K*K-Vh)/a0,(Vh-Vb*K/Q+K*K)/a0],
+            a:[1,2*(K*K-1)/a0,(1-K/Q+K*K)/a0]}; };
+  const hp=(f0,Q)=>{ const K=Math.tan(Math.PI*f0/fs),a0=1+K/Q+K*K;
+    return {b:[1,-2,1],a:[1,2*(K*K-1)/a0,(1-K/Q+K*K)/a0]}; };
+  return [shelf(1681.974450955533,3.999843853973347,0.7071752369554196),
+          hp(38.13547087602444,0.5003270373238773)];
+}
+// loudness integrado aproximado (LUFS) + pico, de canais Float32Array
+function measureLoudness(channels,fs){
+  const n=channels[0].length, coeffs=kWeightCoeffs(fs);
+  const block=Math.round(0.4*fs), hop=Math.round(0.1*fs);
+  const nBlocks=Math.max(1,Math.floor((n-block)/hop)+1);
+  const blockPow=new Float64Array(nBlocks); let peak=0;
+  for(const chData of channels){
+    let x1=0,x2=0,y1=0,y2=0,u1=0,u2=0,v1=0,v2=0;
+    const [s1,s2]=coeffs;
+    // energia por trecho de 100 ms; bloco de 400 ms = soma de 4 trechos
+    const segPow=new Float64Array(Math.ceil(n/hop));
+    for(let i=0;i<n;i++){
+      const x=chData[i], ax=Math.abs(x); if(ax>peak)peak=ax;
+      const y=s1.b[0]*x+s1.b[1]*x1+s1.b[2]*x2-s1.a[1]*y1-s1.a[2]*y2;
+      x2=x1;x1=x;y2=y1;y1=y;
+      const v=s2.b[0]*y+s2.b[1]*u1+s2.b[2]*u2-s2.a[1]*v1-s2.a[2]*v2;
+      u2=u1;u1=y;v2=v1;v1=v;
+      segPow[Math.floor(i/hop)]+=v*v;
+    }
+    for(let b=0;b<nBlocks;b++){
+      let sum=0; const seg0=b; // bloco b cobre trechos b..b+3 (400 ms)
+      for(let j=0;j<4;j++) sum+=segPow[seg0+j]||0;
+      blockPow[b]+=sum/block;
+    }
+  }
+  const toLufs=p=>-0.691+10*Math.log10(p);
+  // gating: absoluto -70 LUFS, depois relativo -10 LU abaixo da média
+  let kept=[...blockPow].filter(p=>p>0&&toLufs(p)>-70);
+  if(!kept.length) return {lufs:-Infinity,peakDb:peak>0?20*Math.log10(peak):-Infinity};
+  let mean=kept.reduce((a,b)=>a+b,0)/kept.length;
+  const rel=toLufs(mean)-10;
+  kept=kept.filter(p=>toLufs(p)>rel);
+  mean=kept.reduce((a,b)=>a+b,0)/kept.length;
+  return {lufs:toLufs(mean),peakDb:peak>0?20*Math.log10(peak):-Infinity};
+}
+// ganho de normalização (dB) respeitando limites e teto de pico pré-limiter
+function computeNormGainDb(measuredLufs,peakDb){
+  if(!isFinite(measuredLufs)) return 0;
+  let g=LOUD_TARGET-measuredLufs;
+  g=Math.max(-LOUD_MAX_GAIN_DB,Math.min(LOUD_MAX_GAIN_DB,g));
+  if(isFinite(peakDb)) g=Math.min(g,LOUD_PEAK_CEIL_DB-peakDb);
+  return g;
+}
+// loudness-fim
+
+const loud={state:'idle',origLufs:null,treatedLufs:null,normGainDb:0,
+  normGainLin:1,buffer:null,file:null,token:0,pending:null,debounce:0};
+function updateLoudRow(){
+  const row=$('loudRow');
+  if(!hasVideo){ row.classList.remove('on'); return; }
+  row.classList.add('on');
+  const fmt=v=>isFinite(v)?String(Math.round(v)).replace('-','−'):'—';
+  if(loud.state==='measuring'){ row.textContent='Medindo o volume do vídeo…'; return; }
+  if(loud.state==='unavailable'){
+    row.textContent='Não deu para medir o volume deste vídeo — tratamento normal, sem normalizar.';
+    return;
+  }
+  if(loud.state!=='ready'){ row.textContent=''; return; }
+  const trimDb=20*Math.log10(cfg.volume/100);
+  const finalLufs=loud.treatedLufs+(cfg.normalize?loud.normGainDb:0)+trimDb;
+  row.innerHTML='Volume: original ≈ <b>'+fmt(loud.origLufs)+' LUFS</b> → final ≈ <b>'+
+    fmt(finalLufs)+' LUFS</b>'+(cfg.normalize?' (normalizado)':' (normalização desligada)');
+}
+async function decodeForLoudness(file){
+  // decodifica já a 24 kHz: memória leve e precisão de sobra para loudness
+  const ctx=new OfflineAudioContext(2,1,24000);
+  const buf=await ctx.decodeAudioData(await file.arrayBuffer());
+  return buf;
+}
+async function renderTreatedOffline(buf){
+  const fs=buf.sampleRate, v=chainValues(cfg);
+  const off=new OfflineAudioContext(buf.numberOfChannels,buf.length,fs);
+  const src=off.createBufferSource(); src.buffer=buf;
+  const hp=off.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=75; hp.Q.value=0.7;
+  const mk=(type,freq,gain,q)=>{ const f=off.createBiquadFilter(); f.type=type;
+    f.frequency.value=freq; f.gain.value=gain; if(q)f.Q.value=q; return f; };
+  const bass=mk('lowshelf',120,v.bass), mud=mk('peaking',300,v.mud,0.9),
+        pres=mk('peaking',4000,v.presence,0.8), air=mk('highshelf',10000,v.air);
+  const c=off.createDynamicsCompressor();
+  c.threshold.value=v.compThr; c.ratio.value=v.compRatio;
+  c.knee.value=18; c.attack.value=0.004; c.release.value=0.18;
+  const g=off.createGain(); g.gain.value=v.makeup; // sem volume, sem normalização
+  let head=hp;
+  try{ // mesmo worklet da cadeia ao vivo; se falhar, mede sem o gate
+    const url=URL.createObjectURL(new Blob([GATE_WORKLET],{type:'application/javascript'}));
+    await off.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    const gate=new AudioWorkletNode(off,'voz-gate',{numberOfInputs:1,numberOfOutputs:1,
+      outputChannelCount:[buf.numberOfChannels]});
+    gate.parameters.get('threshold').value=v.gateThr;
+    gate.parameters.get('floor').value=v.gateFloor;
+    gate.parameters.get('softClip').value=v.softClip;
+    gate.parameters.get('deess').value=v.deess;
+    gate.parameters.get('harsh').value=v.harsh;
+    hp.connect(gate); head=gate;
+  }catch(e){}
+  src.connect(hp); head.connect(bass); bass.connect(mud); mud.connect(pres);
+  pres.connect(air); air.connect(c); c.connect(g); g.connect(off.destination);
+  src.start();
+  return off.startRendering();
+}
+async function analyzeLoudness(file){
+  const token=++loud.token;
+  loud.state='measuring'; loud.buffer=null; loud.normGainDb=0; loud.normGainLin=1;
+  updateLoudRow(); applyAudioParams();
+  loud.pending=(async()=>{
+    try{
+      if(file.size>300*1048576) throw new Error('arquivo grande demais para medir');
+      const buf=await decodeForLoudness(file);
+      if(token!==loud.token) return;
+      if(buf.duration>1200) throw new Error('vídeo longo demais para medir');
+      loud.buffer=buf;
+      const chans=[]; for(let i=0;i<buf.numberOfChannels;i++) chans.push(buf.getChannelData(i));
+      loud.origLufs=measureLoudness(chans,buf.sampleRate).lufs;
+      await measureTreated(token);
+    }catch(e){
+      if(token!==loud.token) return;
+      loud.state='unavailable'; loud.normGainDb=0; loud.normGainLin=1;
+      updateLoudRow(); applyAudioParams();
+    }
+  })();
+  return loud.pending;
+}
+async function measureTreated(token){
+  if(!loud.buffer) return;
+  loud.state='measuring'; updateLoudRow();
+  try{
+    const rendered=await renderTreatedOffline(loud.buffer);
+    if(token!==loud.token) return;
+    const chans=[]; for(let i=0;i<rendered.numberOfChannels;i++) chans.push(rendered.getChannelData(i));
+    const m=measureLoudness(chans,rendered.sampleRate);
+    loud.treatedLufs=m.lufs;
+    loud.normGainDb=computeNormGainDb(m.lufs,m.peakDb);
+    loud.normGainLin=Math.pow(10,loud.normGainDb/20);
+    loud.state=isFinite(m.lufs)?'ready':'unavailable';
+  }catch(e){
+    if(token!==loud.token) return;
+    loud.state='unavailable'; loud.normGainDb=0; loud.normGainLin=1;
+  }
+  updateLoudRow(); applyAudioParams();
+}
+function scheduleMeasure(){
+  if(!loud.buffer||exporting) return;
+  clearTimeout(loud.debounce);
+  loud.debounce=setTimeout(()=>{ const token=++loud.token;
+    loud.pending=measureTreated(token); },600);
+}
+
 /* ---------------- escolher / trocar vídeo ---------------- */
 let fileUrl=null, hasVideo=false, videoName='';
 $('pickBtn').onclick=()=>fileInput.click();
@@ -525,6 +738,8 @@ fileInput.addEventListener('change',()=>{
   loadVideo(f);
 });
 function loadVideo(f){
+  loud.file=f; loud.state='idle'; loud.origLufs=null; loud.treatedLufs=null;
+  loud.normGainDb=0; loud.normGainLin=1; loud.token++;
   vid.pause();
   if(fileUrl) URL.revokeObjectURL(fileUrl);
   fileUrl=URL.createObjectURL(f); videoName=f.name||'video';
@@ -539,7 +754,8 @@ vid.addEventListener('loadedmetadata',async()=>{
   $('treatBtn').disabled=false;
   $('ctaNote').textContent='O tratamento leva o tempo do vídeo ('+fmtTime(vid.duration)+
     ') — deixe o app aberto na tela. Nada sai do celular.';
-  updateTransport();
+  updateTransport(); updateLoudRow();
+  if(loud.file) analyzeLoudness(loud.file); // mede em segundo plano
   // alguns vídeos (WebM) chegam com duração infinita: força o cálculo
   if(!isFinite(vid.duration)){ vid.currentTime=1e7;
     vid.addEventListener('timeupdate',function fix(){ vid.removeEventListener('timeupdate',fix);
@@ -550,7 +766,7 @@ vid.addEventListener('loadedmetadata',async()=>{
 });
 vid.addEventListener('error',()=>{
   if(!fileUrl) return;
-  hasVideo=false; $('treatBtn').disabled=true;
+  hasVideo=false; $('treatBtn').disabled=true; updateLoudRow();
   toast('Não consegui abrir este arquivo. Formato não suportado neste navegador — tente um MP4.');
 });
 
@@ -597,6 +813,12 @@ $('treatBtn').onclick=async()=>{
   if(exporting||!hasVideo) return;
   if(!window.MediaRecorder){ toast('Este navegador não grava vídeo (MediaRecorder). Use o Chrome atualizado.'); return; }
   await initAudio();
+  if(cfg.normalize&&loud.state==='measuring'&&loud.pending){
+    toast('Medindo o volume antes de tratar…');
+    await Promise.race([loud.pending,
+      new Promise(ok=>setTimeout(ok,30000))]); // não trava para sempre
+    applyAudioParams();
+  }
   exporting=true; exportCancelled=false;
   setAB(true);                       // exporta sempre o tratado
   monitorGain.gain.value=0;          // sem som no alto-falante durante o processo
@@ -677,7 +899,10 @@ async function onExportStop(){
   resultFile=new File([resultBlob],resultName,{type});
   $('resultVideo').src=resultUrl;
   $('resultInfo').textContent=resultName+' • '+(resultBlob.size/1048576).toFixed(1)+
-    ' MB • '+fmtTime(durMs/1000)+' • voz tratada no preset aplicado';
+    ' MB • '+fmtTime(durMs/1000)+' • voz tratada no preset aplicado'+
+    (cfg.normalize&&loud.state==='ready'
+      ? ' • volume ≈ '+Math.round(loud.treatedLufs+loud.normGainDb+
+          20*Math.log10(cfg.volume/100))+' LUFS' : '');
   $('resultOverlay').classList.add('on');
 }
 $('shareBtn').onclick=()=>{

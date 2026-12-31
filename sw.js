@@ -1,5 +1,5 @@
 // Vídeo com Voz de Estúdio — cache do app para abrir offline depois de instalado.
-const CACHE = 'videocomvozdeestudio-v2';
+const CACHE = 'videocomvozdeestudio-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './logo.svg',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
