@@ -24,10 +24,12 @@ próprio celular; nenhum vídeo é enviado para servidor.
    algum slider foi mexido (tocar no preset de novo volta aos números).
    O app **sempre abre no preset Estúdio aveludado** (70/75/55/65/45/100):
    ajustes personalizados valem durante o uso, mas não vencem a abertura
-   seguinte. A **lixeira** no topo da tela (como no RostoNoCanto) e o
-   botão **Restaurar padrão** da folha fazem a mesma coisa: com
-   confirmação, voltam preset e ajustes ao padrão, sem apagar o vídeo
-   escolhido; durante um tratamento, ficam bloqueados com aviso.
+   seguinte. A **lixeira** no topo da tela (como no RostoNoCanto) limpa
+   tudo com confirmação: remove o vídeo carregado e volta preset e
+   ajustes ao padrão; o botão **Restaurar ajustes (mantém o vídeo)** da
+   folha volta só os ajustes. A tela de progresso sempre diz qual
+   caminho de exportação está rodando e, se cair para o tradicional, o
+   motivo.
 5. **Tratar e salvar vídeo**: o app tenta primeiro o **caminho rápido**
    (v6): copia a imagem do vídeo sem reencodar — qualidade idêntica, bit a
    bit — e trata só o áudio, fora do tempo real, então costuma terminar
@@ -276,3 +278,22 @@ lerem o tempo certo.
   ao trocar de controlador, e arquivos do app buscados com
   `cache:'no-store'` (o GitHub Pages manda `max-age=600`).
   Cache `videocomvozdeestudio-v11`.
+
+- **v12** — ele confirmou a v11 (lixeira/preset) e perguntou se o caminho
+  rápido da v6 tinha sido mantido, porque estava lento como antes.
+  Auditoria: o caminho rápido continuava no código e tentado primeiro,
+  mas a queda para o tradicional era **silenciosa** (motivo só no
+  console, ou um aviso passageiro) — não dava para saber qual caminho
+  estava rodando nem por quê. Correções: a tela de progresso sempre diz
+  o caminho ("Caminho rápido: copiando o vídeo sem reencodar…" ×
+  "Caminho tradicional em tempo real… Motivo: …" em linguagem simples,
+  incluindo MP4 fragmentado de gravação de tela/RostoNoCanto e reencode
+  quando não dá para copiar); cópia H.264 não é mais limitada a 1080p
+  (copiar não decodifica: 2K/4K também copia bit a bit); bibliotecas do
+  caminho rápido ganharam cache permanente no service worker (antes
+  eram apagadas a cada atualização do app e baixadas de novo no
+  primeiro tratamento) e são pré-carregadas ao escolher o vídeo;
+  desempenho do pipeline (trechos de áudio de 12 s, janelas de 4 s,
+  leitura de amostras sem espera por amostra, módulo do worklet
+  reaproveitado). Qualidade, sem loudness, layout e fallback intactos.
+  Cache `videocomvozdeestudio-v12`.

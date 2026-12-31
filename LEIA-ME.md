@@ -1,4 +1,4 @@
-# Vídeo com Voz de Estúdio v11
+# Vídeo com Voz de Estúdio v12
 
 Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem
 estourar) e salve o vídeo pronto para postar.
@@ -76,7 +76,8 @@ servidor. Sem login, sem conta, sem rastreamento.
   tratamento se perde); bloquear a tela por muito tempo também pode
   fazer o Android pausar ou encerrar o app. Se o arquivo não servir
   para o caminho rápido (formato/codec diferente, arquivo gigante), o
-  app cai para o **caminho tradicional em tempo real** (vídeo de 4
+  app cai para o **caminho tradicional em tempo real** e a tela de
+  progresso mostra o motivo (ela sempre diz qual caminho está rodando) (vídeo de 4
   minutos leva ~4 minutos), com a **janelinha flutuante** para usar
   outros apps; fechar a janelinha ou bloquear a tela **pausa limpo**,
   sem estragar o arquivo, e continua ao voltar. Nos dois caminhos a
@@ -98,6 +99,6 @@ servidor. Sem login, sem conta, sem rastreamento.
 
 - `index.html` — o app inteiro (interface + lógica + cadeia de áudio).
 - `manifest.webmanifest` + `sw.js` — instalação como app e uso offline
-  (cache `videocomvozdeestudio-v11`).
+  (cache `videocomvozdeestudio-v12`).
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones do app.
 - `logo.svg` / `logo.png` — logotipo/símbolo (vetor e imagem).

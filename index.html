@@ -330,7 +330,7 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
   <p>O selo acima do botão de tratar mostra o que está aplicado: <b>Estúdio aveludado</b> (ou outro preset) quando os ajustes estão exatamente nos números dele, e <b>Personalizado</b> quando algum slider foi mexido. Para voltar aos números do preset sem apagar o vídeo, toque nele de novo ou em <b>Restaurar ajustes</b> aqui na folha. A <b>lixeira</b> no topo da tela <b>limpa tudo</b>: remove o vídeo carregado e volta os ajustes ao padrão (ela pergunta antes). O app <b>sempre abre no preset Estúdio aveludado</b>: ajustes mexidos valem enquanto o app está aberto, mas ao fechar e abrir ele volta ao preset padrão. O <b>Volume final</b> é manual: o app não normaliza nem abaixa o volume sozinho.</p>
   <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
   <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
-  <p><b>Vídeo longo:</b> o app tenta primeiro o <b>caminho rápido</b>: copia a imagem do vídeo sem reencodar (qualidade idêntica, bit a bit) e trata só o áudio, fora do tempo real — costuma terminar bem antes da duração do vídeo, e você pode usar outros apps enquanto isso, sem janelinha. Ele avisa com notificação e vibração quando terminar. O que não pode é <b>fechar o app</b>: se fechar, o Android encerra o processo e o tratamento se perde; bloquear a tela por muito tempo também pode fazer o Android pausar ou encerrar o app. Se o arquivo não servir para o caminho rápido (formato/codec diferente), o app cai sozinho para o caminho tradicional em tempo real, com a <b>Janelinha flutuante</b> para usar outros apps — nesse caminho, fechar a janelinha ou bloquear a tela pausa o tratamento sem estragar o arquivo, e ele continua de onde parou ao voltar. Nos dois caminhos a qualidade é a mesma: nada é reduzido para acelerar.</p>
+  <p><b>Vídeo longo:</b> o app tenta primeiro o <b>caminho rápido</b>: copia a imagem do vídeo sem reencodar (qualidade idêntica, bit a bit) e trata só o áudio, fora do tempo real — costuma terminar bem antes da duração do vídeo, e você pode usar outros apps enquanto isso, sem janelinha. Ele avisa com notificação e vibração quando terminar. O que não pode é <b>fechar o app</b>: se fechar, o Android encerra o processo e o tratamento se perde; bloquear a tela por muito tempo também pode fazer o Android pausar ou encerrar o app. A tela de progresso sempre diz qual caminho está rodando. Se o arquivo não servir para o caminho rápido (formato/codec diferente, por exemplo vídeo fragmentado de gravação de tela), o app cai sozinho para o caminho tradicional em tempo real e mostra o motivo na tela, com a <b>Janelinha flutuante</b> para usar outros apps — nesse caminho, fechar a janelinha ou bloquear a tela pausa o tratamento sem estragar o arquivo, e ele continua de onde parou ao voltar. Nos dois caminhos a qualidade é a mesma: nada é reduzido para acelerar.</p>
   <p id="appVersion"></p>
   <p><b>Compartilhar:</b> o Chrome só compartilha arquivo de até <b>50 MB</b> direto do app (limite do navegador, não do tratamento). Vídeo tratado maior que isso: toque em <b>Baixar</b> e compartilhe da galeria/Downloads, ou suba direto no TikTok pelo arquivo baixado — a qualidade é a mesma.</p>
 </div>
@@ -380,7 +380,7 @@ const PRESETS={
   // o áspero), suavizar aspereza alto, grave aveludado mantido, ruído moderado
   recuperacao:{intensity:65,bass:65,clarity:30,harsh:80,noise:55,volume:100}
 };
-const APP_VERSION='v11';
+const APP_VERSION='v12';
 const DEFAULTS={preset:'estudio',...PRESETS.estudio};
 const PRESET_NAMES={estudio:'Estúdio aveludado',limpeza:'Limpeza forte',
   natural:'Natural leve',recuperacao:'Recuperação suave'};
@@ -726,6 +726,7 @@ function startMeter(){
    opts.finalGain (compensação × volume manual) entra antes do limiter,
    que é o último da cadeia, igual à prévia ao vivo. Sem normalização
    automática: nenhum ganho escondido entre o tratamento e o limiter. */
+let gateWorkletUrl=null;
 async function buildOfflineChain(off,channels,opts,cfgUse){
   opts=opts||{};
   const v=chainValues(cfgUse||cfg);
@@ -741,8 +742,11 @@ async function buildOfflineChain(off,channels,opts,cfgUse){
   g.gain.value=opts.finalGain!=null?opts.finalGain:v.makeup;
   let head=hp;
   try{ // mesmo worklet da cadeia ao vivo; se falhar, segue sem o gate
-    const url=URL.createObjectURL(new Blob([GATE_WORKLET],{type:'application/javascript'}));
-    await off.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    // URL do módulo reaproveitada entre trechos (recriar/revogar a cada
+    // trecho forçava recompilar o worklet dezenas de vezes por vídeo)
+    if(!gateWorkletUrl) gateWorkletUrl=URL.createObjectURL(
+      new Blob([GATE_WORKLET],{type:'application/javascript'}));
+    await off.audioWorklet.addModule(gateWorkletUrl);
     const gate=new AudioWorkletNode(off,'voz-gate',{numberOfInputs:1,numberOfOutputs:1,
       outputChannelCount:[channels]});
     gate.parameters.get('threshold').value=v.gateThr;
@@ -805,6 +809,9 @@ fileInput.addEventListener('change',()=>{
 });
 function loadVideo(f){
   currentFile=f;
+  // adianta o download das bibliotecas do caminho rápido (ficam em cache
+  // permanente no service worker): ao tocar em Tratar, ele começa na hora
+  if(window.VideoEncoder&&window.AudioEncoder) loadFastLibs().catch(()=>{});
   vid.pause();
   if(fileUrl) URL.revokeObjectURL(fileUrl);
   fileUrl=URL.createObjectURL(f); videoName=f.name||'video';
@@ -1071,6 +1078,7 @@ $('treatBtn').onclick=async()=>{
   $('playBtn').disabled=true; $('seek').disabled=true;
   $('progressOverlay').classList.add('on');
   $('pipBtn').classList.remove('on');
+  $('progMsg').textContent='Preparando o caminho rápido (copiar o vídeo sem reencodar e tratar só o áudio)…';
   progHint('');
   setProgress(0);
   setupMediaSession();
@@ -1080,6 +1088,7 @@ $('treatBtn').onclick=async()=>{
   // copiada sem perda quando dá). Se o arquivo/aparelho não servir, ou se
   // algo falhar no meio, cai para o caminho tradicional (tempo real + PiP)
   // sem perder o vídeo dele. Cancelar não cai para o tradicional.
+  let fastFallbackReason='';
   try{
     const fast=await tryFastExport(cfgExport);
     if(exportCancelled){ finishExportUI(); toast('Tratamento cancelado. Nada foi salvo.'); return; }
@@ -1092,6 +1101,8 @@ $('treatBtn').onclick=async()=>{
   }catch(e){
     if(exportCancelled){ finishExportUI(); toast('Tratamento cancelado. Nada foi salvo.'); return; }
     console.warn('caminho rápido falhou, usando o tradicional',e);
+    fastFallbackReason='o caminho rápido encontrou um erro neste arquivo'+
+      (e&&e.message?' ('+e.message+')':'');
     toast('O caminho rápido não funcionou neste arquivo. Tratando do jeito tradicional, em tempo real — a qualidade é a mesma.');
   }
   if(!window.MediaRecorder){
@@ -1099,13 +1110,18 @@ $('treatBtn').onclick=async()=>{
     toast('Este navegador não grava vídeo (MediaRecorder). Use o Chrome atualizado.');
     return;
   }
-  await startLegacyExport(cfgExport);
+  await startLegacyExport(cfgExport,fastFallbackReason||lastFastFallbackReason);
 };
 /* caminho tradicional (v5): tempo real, canvas + MediaRecorder, janelinha
    flutuante e pausa limpa. Continua intacto como reserva do caminho rápido. */
-async function startLegacyExport(cfgExport){
+async function startLegacyExport(cfgExport,fallbackReason){
   applyAudioParams(cfgExport); // cadeia ao vivo nos ajustes da foto
-  $('progMsg').textContent='O tratamento acontece em tempo real, no seu celular, e leva o tempo do vídeo. Para usar outros apps enquanto isso, toque na janelinha flutuante: o vídeo continua tratando numa janelinha por cima dos outros apps. Não feche o app e não bloqueie a tela.';
+  // transparência: a tela diz qual caminho está rodando e, se caiu para o
+  // tradicional, o motivo em linguagem simples (antes era só um aviso
+  // passageiro ou nada, e parecia que o caminho rápido tinha sumido)
+  $('progMsg').textContent='Caminho tradicional em tempo real: leva o tempo do vídeo.'+
+    (fallbackReason?' Motivo: '+fallbackReason+'.':'')+
+    ' A qualidade é a mesma. Para usar outros apps enquanto isso, toque na janelinha flutuante: o vídeo continua tratando numa janelinha por cima dos outros apps. Não feche o app e não bloqueie a tela.';
   $('pipBtn').classList.toggle('on',pipSupported());
   progHint(pipSupported()?'':'Este aparelho não abriu a janelinha flutuante: fique nesta tela até terminar.');
   setProgress(0);
@@ -1576,7 +1592,7 @@ async function fixRecordedDuration(blob,type,durMs){
    bloquear a tela por muito tempo pode fazer o Android congelar/matar a
    página. Arquivo acima de ~1,5 GB ou vídeo acima de 30 min vai pelo
    caminho tradicional (o Blob de saída e as tabelas de amostras pesam). */
-let fastExporting=false, fastLibsPromise=null;
+let fastExporting=false, fastLibsPromise=null, lastFastFallbackReason='';
 const FAST_MAX_SIZE=1536*1048576, FAST_MAX_DUR=1800;
 
 // fastpath-inicio
@@ -1626,13 +1642,38 @@ function chooseFastPath(p){
   if(p.audio.sampleRate<8000||p.audio.sampleRate>96000)
     return legacy('taxa de amostragem');
   if(p.video.rotation===null) return legacy('rotação não suportada');
-  const pixels=p.video.width*p.video.height;
+  // cópia não decodifica nada: não há motivo para limitar a 1080p — vídeo
+  // 2K/4K H.264 também copia bit a bit (o teto de resolução só vale para
+  // o reencode e para o caminho tradicional, que desenham em canvas)
   const copyOk=/^avc1\./.test(p.video.codec)&&p.video.lengthSize===3&&
-    pixels<=1920*1080&&p.video.width<=1920&&p.video.height<=1920;
+    p.video.width<=7680&&p.video.height<=7680;
   if(copyOk) return {mode:'copy',reason:'H.264 compatível: cópia sem perda'};
   if(p.video.decodeOk&&p.video.encodeOk)
     return {mode:'reencode',reason:'reencodar na mesma qualidade da v5'};
   return legacy('codec de vídeo não suportado');
+}
+// motivo da queda para o tradicional em linguagem simples, para a tela
+// de progresso mostrar (antes ficava só no console e parecia que o
+// caminho rápido tinha sido removido)
+function fastReasonText(reason){
+  const map={
+    'sem faixa de vídeo ou de áudio':'o arquivo não tem faixa de vídeo e de áudio reconhecível',
+    'sem WebCodecs':'este navegador não tem o recurso do caminho rápido (WebCodecs)',
+    'sem codificador AAC':'este aparelho não codifica o áudio tratado no caminho rápido',
+    'áudio não decodificável':'o áudio deste arquivo não é decodificável pelo caminho rápido',
+    'MP4 fragmentado':'o vídeo está em formato fragmentado (comum em gravação de tela e no arquivo que sai do RostoNoCanto), que o caminho rápido ainda não lê',
+    'edit list complexa':'a linha do tempo deste arquivo é complexa demais para o caminho rápido',
+    'arquivo grande demais':'o arquivo é grande demais para o caminho rápido (acima de 1,5 GB)',
+    'vídeo longo demais':'o vídeo é longo demais para o caminho rápido (acima de 30 minutos)',
+    'canais de áudio':'o áudio tem canais demais para o caminho rápido',
+    'taxa de amostragem':'a taxa de amostragem do áudio não serve para o caminho rápido',
+    'rotação não suportada':'a rotação deste vídeo não é suportada pelo caminho rápido',
+    'codec de vídeo não suportado':'o codec de vídeo deste arquivo não é suportado pelo caminho rápido',
+    'formato não MP4':'o arquivo não é MP4 (o caminho rápido lê MP4; WebM e afins vão pelo tradicional)',
+    'HE-AAC/SBR':'o áudio está em HE-AAC, que o caminho rápido não decodifica',
+    'sem amostras':'não achei as amostras de vídeo/áudio neste arquivo'
+  };
+  return map[reason]||reason||'este arquivo não serviu para o caminho rápido';
 }
 // AudioSpecificConfig de dentro do esds (descritor tag 0x05)
 function parseAscFromEsds(data){
@@ -1837,11 +1878,14 @@ async function tryFastExport(cfgExport){
   const file=currentFile;
   if(!file||!hasVideo) return null;
   const head=new Uint8Array(await file.slice(0,12).arrayBuffer());
-  if(head.length<12||String.fromCharCode(head[4],head[5],head[6],head[7])!=='ftyp')
+  if(head.length<12||String.fromCharCode(head[4],head[5],head[6],head[7])!=='ftyp'){
+    lastFastFallbackReason=fastReasonText('formato não MP4');
     return null; // WebM e afins: caminho tradicional
+  }
   const hasWebCodecs=!!(window.VideoEncoder&&window.AudioEncoder&&
     window.AudioDecoder&&window.EncodedVideoChunk);
-  if(!hasWebCodecs) return null;
+  if(!hasWebCodecs){ lastFastFallbackReason=fastReasonText('sem WebCodecs');
+    return null; }
   fastExporting=true; // cancelar durante a preparação também é limpo
   try{
   await loadFastLibs(); // sem internet na 1ª vez: cai para o tradicional
@@ -1849,10 +1893,13 @@ async function tryFastExport(cfgExport){
   const {info,samples,descOffsetCorrection}=await probeMp4(file);
   const vt=info.videoTracks&&info.videoTracks[0];
   const at=info.audioTracks&&info.audioTracks[0];
-  if(!vt||!at) return null;
-  if(/^mp4a\.40\.(5|29)$/.test(at.codec)) return null; // HE-AAC/SBR
+  if(!vt||!at){ lastFastFallbackReason=
+    fastReasonText('sem faixa de vídeo ou de áudio'); return null; }
+  if(/^mp4a\.40\.(5|29)$/.test(at.codec)){
+    lastFastFallbackReason=fastReasonText('HE-AAC/SBR'); return null; }
   const vSamples=samples[vt.id]||[], aSamples=samples[at.id]||[];
-  if(!vSamples.length||!aSamples.length) return null;
+  if(!vSamples.length||!aSamples.length){
+    lastFastFallbackReason=fastReasonText('sem amostras'); return null; }
   const vEdit=editOffsetSec(vt,info.timescale), aEdit=editOffsetSec(at,info.timescale);
   const rotation=rotationFromMatrix(vt.matrix);
   const duration=Math.max(vt.duration/vt.timescale,at.duration/at.timescale);
@@ -1894,15 +1941,14 @@ async function tryFastExport(cfgExport){
   });
   if(choice.mode==='legacy'){
     console.info('caminho rápido não serve aqui:',choice.reason);
-    if(/grande|longo/.test(choice.reason))
-      toast('Arquivo muito grande para o caminho rápido; tratando do jeito tradicional, em tempo real.');
+    lastFastFallbackReason=fastReasonText(choice.reason);
     return null;
   }
   fastExporting=true;
-  $('progMsg').textContent='Caminho rápido: o tratamento roda fora do tempo real, no seu celular. Pode usar outros apps enquanto isso — só não feche este app, e evite bloquear a tela por muito tempo. Ele avisa quando terminar.';
-  progHint(choice.mode==='copy'
-    ?'Imagem copiada sem perda; só o áudio é tratado.'
-    :'Imagem reencodada na mesma resolução e bitrate; áudio tratado.');
+  $('progMsg').textContent=choice.mode==='copy'
+    ?'Caminho rápido: copiando o vídeo sem reencodar (qualidade idêntica) e tratando só o áudio. Costuma terminar bem antes da duração do vídeo. Pode usar outros apps enquanto isso — só não feche este app, e evite bloquear a tela por muito tempo. Ele avisa quando terminar.'
+    :'Caminho rápido (reencode): este vídeo não dá para copiar, então a imagem é reencodada na mesma resolução e bitrate e o áudio é tratado. Pode levar perto do tempo do vídeo. Pode usar outros apps enquanto isso — só não feche este app. Ele avisa quando terminar.';
+  progHint('');
   try{
     return await runFastPipeline({file,vt,at,vSamples,aSamples,vEdit,aEdit,
       rotation,duration,choice,outW,outH,fps,vbps,descOffsetCorrection,
@@ -1956,7 +2002,7 @@ async function runFastPipeline(o){
   const throwIfCodecError=()=>{ if(codecError) throw codecError; };
 
   /* ----- áudio: decodificar -> PCM -> render offline -> AAC ----- */
-  const SEG_SEC=6, PREROLL_SEC=1.5;
+  const SEG_SEC=12, PREROLL_SEC=1.5;
   const pcm={segs:[],decodedFrames:0,renderStart:0};
   const audioState={decoder:null,encoder:null,configured:false,
     emittedFrames:0,
@@ -2187,7 +2233,7 @@ async function runFastPipeline(o){
   /* ----- laço principal: janelas de tempo, leitura em fatias ----- */
   const totalSamples=vSamples.length+aSamples.length;
   let vi=0,ai=0,processed=0,lastProgress=0;
-  const WINDOW_SEC=2;
+  const WINDOW_SEC=4;
   try{
     while(vi<vSamples.length||ai<aSamples.length){
       checkFastCancel(); throwIfCodecError();
@@ -2209,12 +2255,12 @@ async function runFastPipeline(o){
           span={lo,data:new Uint8Array(
             await file.slice(lo,hi).arrayBuffer())};
       }
-      const sampleData=async s=>{
-        if(span) return span.data.subarray(s.offset-span.lo,
-          s.offset-span.lo+s.size);
-        return new Uint8Array(
-          await file.slice(s.offset,s.offset+s.size).arrayBuffer());
-      };
+      // com span, a leitura é síncrona (sem await por amostra — eram
+      // milhares de esperas num vídeo longo); sem span, lê a fatia
+      const sampleData=s=>span
+        ?span.data.subarray(s.offset-span.lo,s.offset-span.lo+s.size)
+        :file.slice(s.offset,s.offset+s.size).arrayBuffer()
+           .then(ab=>new Uint8Array(ab));
       if(aBatch.length){
         await ensureAudioDecoder(aBatch[0]);
         for(const s of aBatch){

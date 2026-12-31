@@ -1,5 +1,10 @@
 // Vídeo com Voz de Estúdio — cache do app para abrir offline depois de instalado.
-const CACHE = 'videocomvozdeestudio-v11';
+const CACHE = 'videocomvozdeestudio-v12';
+// cache separado e permanente das bibliotecas do caminho rápido: antes
+// elas ficavam no cache da versão e eram apagadas a cada atualização do
+// app, então o primeiro tratamento depois de atualizar baixava tudo de
+// novo (e sem internet, caía para o caminho tradicional lento)
+const LIB_CACHE = 'videocomvozdeestudio-libs-v1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './logo.svg',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 // bibliotecas do caminho rápido (versões fixas, carregadas só ao tratar):
@@ -17,7 +22,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== LIB_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -31,10 +36,25 @@ self.addEventListener('fetch', e => {
   // arquivos do próprio app: sem cache HTTP (o GitHub Pages manda
   // max-age=600; sem isto, uma versão nova podia demorar a aparecer)
   const sameOrigin=new URL(e.request.url).origin===self.location.origin;
+  if (isLib) {
+    // bibliotecas com versão fixa na URL são imutáveis: cache primeiro,
+    // rede só na primeira vez (e guarda no cache permanente)
+    e.respondWith(
+      caches.match(e.request, { ignoreSearch: true }).then(hit => hit ||
+        fetch(e.request).then(res => {
+          if (res.ok || res.type === 'opaque') {
+            const copy = res.clone();
+            caches.open(LIB_CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+          }
+          return res;
+        }))
+    );
+    return;
+  }
   e.respondWith(
     fetch(e.request,sameOrigin?{cache:'no-store'}:undefined)
       .then(res => {
-        if (res.ok || (isLib && res.type === 'opaque')) {
+        if (res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
         }
