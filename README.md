@@ -252,3 +252,27 @@ lerem o tempo certo.
   mais lidos na abertura. Sem loudness (removida na v9), qualidade,
   layout, compartilhar, caminho rápido e fallback intactos.
   Cache `videocomvozdeestudio-v10`.
+
+- **v11** — dois pedidos dele em 2026-12-31 após testar a v10, mais a
+  causa raiz encontrada: (1) a **lixeira limpa tudo**, como no
+  RostoNoCanto — popup "Limpar tudo? O vídeo carregado será removido e
+  os ajustes voltam ao padrão", remove o vídeo (volta à tela inicial,
+  libera memória), restaura o Estúdio aveludado (70/75/55/65/45/100) e
+  limpa resultado/progresso; cancelar não muda nada; durante um
+  tratamento a confirmação é reforçada (cancela o tratamento, nada é
+  salvo, e só então limpa). O botão da folha virou **Restaurar ajustes
+  (mantém o vídeo)**, só ajustes, para não confundir com a lixeira.
+  (2) **"O preset não veio como padrão" — causa real:** na remoção do
+  loudness (v9), um `;` no lugar de `,` numa declaração fazia o script
+  morrer no meio (`'use strict'`: atribuir a variável não declarada,
+  `wakeLock is not defined`). Tudo abaixo daquele ponto nunca rodava:
+  o `syncUI()` da abertura (sliders/selo/preset marcado), o botão
+  Tratar e o registro do service worker. Corrigido o `;` para `,`, com
+  comentário no código. Reforços: preset reaplicado ao voltar da
+  memória (`pageshow` persistido e retorno após >20 s oculto, nunca
+  durante tratamento), selo do preset visível desde a abertura,
+  versão do app mostrada na ajuda (**v11**), service worker registrado
+  com `updateViaCache:'none'` + `reg.update()` e recarregamento único
+  ao trocar de controlador, e arquivos do app buscados com
+  `cache:'no-store'` (o GitHub Pages manda `max-age=600`).
+  Cache `videocomvozdeestudio-v11`.

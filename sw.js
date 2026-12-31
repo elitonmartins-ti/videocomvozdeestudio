@@ -1,5 +1,5 @@
 // Vídeo com Voz de Estúdio — cache do app para abrir offline depois de instalado.
-const CACHE = 'videocomvozdeestudio-v10';
+const CACHE = 'videocomvozdeestudio-v11';
 const FILES = ['./', './index.html', './manifest.webmanifest', './logo.svg',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 // bibliotecas do caminho rápido (versões fixas, carregadas só ao tratar):
@@ -28,8 +28,11 @@ self.addEventListener('fetch', e => {
   // só guarda resposta boa para não envenenar o cache com erro. As
   // bibliotecas vêm de outro domínio sem CORS: a resposta é "opaca"
   // (status 0), então para elas basta a rede ter respondido.
+  // arquivos do próprio app: sem cache HTTP (o GitHub Pages manda
+  // max-age=600; sem isto, uma versão nova podia demorar a aparecer)
+  const sameOrigin=new URL(e.request.url).origin===self.location.origin;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request,sameOrigin?{cache:'no-store'}:undefined)
       .then(res => {
         if (res.ok || (isLib && res.type === 'opaque')) {
           const copy = res.clone();

@@ -102,7 +102,7 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
 #meterLbl{font-size:10.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
 #meter{height:9px;border-radius:99px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
 #meterFill{height:100%;width:0%;border-radius:99px;background:var(--cyan)}
-#presetBadge{display:none;padding:8px 0 0;font-size:12.5px;color:var(--muted)}
+#presetBadge{display:block;padding:8px 0 0;font-size:12.5px;color:var(--muted)}
 #presetBadge.on{display:block}
 #presetBadge b{color:var(--cyan)}
 #presetBadge.custom b{color:var(--salmon)}
@@ -206,7 +206,7 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
     <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/></svg>
     Instalar app
   </button>
-  <button id="trashBtn" type="button" title="Restaurar configurações" aria-label="Restaurar configurações">
+  <button id="trashBtn" type="button" title="Limpar tudo" aria-label="Limpar tudo">
     <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m2 0v14a2 2 0 01-2 2H8a2 2 0 01-2-2V6"/></svg>
   </button>
 </header>
@@ -318,7 +318,7 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
       <input id="sVolume" type="range" min="50" max="150" step="1">
     </div>
   </div>
-  <button id="restoreBtn" type="button">Restaurar padrão</button>
+  <button id="restoreBtn" type="button">Restaurar ajustes (mantém o vídeo)</button>
 </section>
 <div id="privLine">Tudo roda no seu celular — nenhum vídeo é enviado para servidor.</div>
 <section id="helpSection">
@@ -327,10 +327,11 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
   <p><b>Dica da lapela:</b> grave com o <b>antirruído da lapela desligado</b> e deixe o app limpar. É o que dá o melhor resultado.</p>
   <p>O app melhora muito o que já foi gravado — tira estouro, chiado e fundo — mas não recupera o que o antirruído da lapela já apagou da voz. Por isso, da próxima gravação em diante: antirruído desligado, lapela mais baixa no peito (15–20 cm da boca) e tratamento aqui.</p>
   <p>Use o botão <b>Original × Tratado</b> para comparar ouvindo, sem reiniciar o vídeo. O slider <b>Intensidade</b> é a força do tratamento: suba se a voz ainda estiver suja, desça se ficar artificial.</p>
-  <p>O selo acima do botão de tratar mostra o que está aplicado: <b>Estúdio aveludado</b> (ou outro preset) quando os ajustes estão exatamente nos números dele, e <b>Personalizado</b> quando algum slider foi mexido. Para voltar aos números do preset, toque nele de novo ou na <b>lixeira</b> no topo da tela. O app <b>sempre abre no preset Estúdio aveludado</b>: ajustes mexidos valem enquanto o app está aberto, mas ao fechar e abrir ele volta ao preset padrão. O <b>Volume final</b> é manual: o app não normaliza nem abaixa o volume sozinho.</p>
+  <p>O selo acima do botão de tratar mostra o que está aplicado: <b>Estúdio aveludado</b> (ou outro preset) quando os ajustes estão exatamente nos números dele, e <b>Personalizado</b> quando algum slider foi mexido. Para voltar aos números do preset sem apagar o vídeo, toque nele de novo ou em <b>Restaurar ajustes</b> aqui na folha. A <b>lixeira</b> no topo da tela <b>limpa tudo</b>: remove o vídeo carregado e volta os ajustes ao padrão (ela pergunta antes). O app <b>sempre abre no preset Estúdio aveludado</b>: ajustes mexidos valem enquanto o app está aberto, mas ao fechar e abrir ele volta ao preset padrão. O <b>Volume final</b> é manual: o app não normaliza nem abaixa o volume sozinho.</p>
   <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
   <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
   <p><b>Vídeo longo:</b> o app tenta primeiro o <b>caminho rápido</b>: copia a imagem do vídeo sem reencodar (qualidade idêntica, bit a bit) e trata só o áudio, fora do tempo real — costuma terminar bem antes da duração do vídeo, e você pode usar outros apps enquanto isso, sem janelinha. Ele avisa com notificação e vibração quando terminar. O que não pode é <b>fechar o app</b>: se fechar, o Android encerra o processo e o tratamento se perde; bloquear a tela por muito tempo também pode fazer o Android pausar ou encerrar o app. Se o arquivo não servir para o caminho rápido (formato/codec diferente), o app cai sozinho para o caminho tradicional em tempo real, com a <b>Janelinha flutuante</b> para usar outros apps — nesse caminho, fechar a janelinha ou bloquear a tela pausa o tratamento sem estragar o arquivo, e ele continua de onde parou ao voltar. Nos dois caminhos a qualidade é a mesma: nada é reduzido para acelerar.</p>
+  <p id="appVersion"></p>
   <p><b>Compartilhar:</b> o Chrome só compartilha arquivo de até <b>50 MB</b> direto do app (limite do navegador, não do tratamento). Vídeo tratado maior que isso: toque em <b>Baixar</b> e compartilhe da galeria/Downloads, ou suba direto no TikTok pelo arquivo baixado — a qualidade é a mesma.</p>
 </div>
 </section>
@@ -379,6 +380,7 @@ const PRESETS={
   // o áspero), suavizar aspereza alto, grave aveludado mantido, ruído moderado
   recuperacao:{intensity:65,bass:65,clarity:30,harsh:80,noise:55,volume:100}
 };
+const APP_VERSION='v11';
 const DEFAULTS={preset:'estudio',...PRESETS.estudio};
 const PRESET_NAMES={estudio:'Estúdio aveludado',limpeza:'Limpeza forte',
   natural:'Natural leve',recuperacao:'Recuperação suave'};
@@ -400,7 +402,16 @@ function presetApplied(c){
 // Por isso os sliders salvos de sessões anteriores NÃO são lidos aqui; a
 // chave antiga no aparelho é simplesmente ignorada, sem erro.
 // abertura-preset-inicio
+// v11: além de nascer no preset, a abertura é REAPLICADA quando o app
+// volta da memória (PWA reaberto/bfcache não recarrega a página nem roda
+// este script de novo — era assim que ajustes personalizados da sessão
+// anterior continuavam na tela mesmo com a v10). Ver pageshow/
+// visibilitychange no fim do script.
 let cfg={...DEFAULTS};
+function resetToDefaultPreset(){
+  cfg={...DEFAULTS};
+  saveCfg(); syncUI(); applyAudioParams();
+}
 // abertura-preset-fim
 function saveCfg(){ try{ localStorage.setItem('videocomvozdeestudio-cfg-v2',JSON.stringify(cfg)); }catch(e){} }
 const SLIDERS=[['intensity','sIntensity','oIntensity','%'],['bass','sBass','oBass','%'],
@@ -439,16 +450,60 @@ for(const [key,sid,oid,suf] of SLIDERS){
     updatePresetBadge(); });
 }
 // restaurar-config-inicio
+// Restaurar ajustes (folha): só os ajustes; o vídeo carregado continua.
 function restoreConfig(){
   if(exporting){ toast('Espere o tratamento terminar para restaurar.'); return false; }
-  if(!confirm('Voltar preset e ajustes ao padrão de fábrica? O vídeo escolhido continua.')) return false;
-  cfg={...DEFAULTS}; saveCfg(); syncUI(); applyAudioParams();
+  if(!confirm('Voltar preset e ajustes ao padrão? O vídeo escolhido continua carregado.')) return false;
+  resetToDefaultPreset();
   toast('Ajustes restaurados');
   return true;
 }
+// Lixeira (topo): limpar tudo, como no RostoNoCanto — remove o vídeo
+// carregado e volta os ajustes ao padrão, sempre com popup de confirmação.
+// Durante um tratamento, a confirmação é reforçada: confirmar cancela o
+// tratamento (nada é salvo) e só depois limpa, sem processo órfão.
+let pendingClear=false;
+function clearAll(){
+  if(exporting){
+    if(!confirm('Um tratamento está em andamento. Cancelar o tratamento e limpar tudo? Nada será salvo, o vídeo carregado será removido e os ajustes voltam ao padrão.')) return false;
+    pendingClear=true;
+    cancelExport();
+    return true;
+  }
+  if(!confirm('Limpar tudo? O vídeo carregado será removido e os ajustes voltam ao padrão (preset Estúdio aveludado).')) return false;
+  doClearAll();
+  return true;
+}
+function doClearAll(){
+  pendingClear=false;
+  closeSheet();
+  exitPiP();
+  vid.pause();
+  vid.removeAttribute('src'); vid.load();
+  if(fileUrl) URL.revokeObjectURL(fileUrl);
+  fileUrl=null; currentFile=null; hasVideo=false; videoName='';
+  $('resultVideo').pause(); $('resultVideo').removeAttribute('src');
+  if(resultUrl) URL.revokeObjectURL(resultUrl);
+  resultBlob=null; resultUrl=null; resultName=''; resultFile=null;
+  chunks=[]; exportCfgSnapshot=null;
+  $('stage').classList.remove('hasVideo');
+  $('transport').classList.remove('on'); $('abRow').classList.remove('on');
+  $('fileRow').classList.remove('on'); $('privLine').classList.remove('on');
+  $('progressOverlay').classList.remove('on');
+  $('resultOverlay').classList.remove('on');
+  $('fileName').textContent='';
+  $('railVideoLbl').textContent='Vídeo';
+  $('treatBtn').disabled=true;
+  $('seek').value=0; $('timeLbl').textContent='0:00 / 0:00';
+  $('ctaNote').textContent='Escolha um vídeo para começar. Preset, ajustes e dicas ficam no trilho lateral, sobre o vídeo.';
+  resetToDefaultPreset();
+  setAB(true,true);
+  syncPlayIcons();
+  toast('Tudo limpo. Escolha um vídeo para começar.');
+}
 // restaurar-config-fim
 $('restoreBtn').onclick=restoreConfig;
-$('trashBtn').onclick=restoreConfig;
+$('trashBtn').onclick=clearAll;
 
 /* ---------------- cadeia de áudio ----------------
    fonte (elemento de vídeo, criado uma única vez)
@@ -854,8 +909,13 @@ function exportTransition(state,event){
   return (table[state]&&table[state][event])||state;
 }
 // exportacao-estado-fim
+// ATENÇÃO: vírgula, não ponto e vírgula, nesta declaração — na v9 um ';'
+// aqui fazia o script morrer neste ponto ('use strict': atribuir a
+// variável não declarada), e tudo abaixo (syncUI da abertura, botão
+// Tratar, registro do service worker) nunca rodava. Era a causa do
+// "preset não veio como padrão" na v10.
 let recorder=null,chunks=[],resultBlob=null,resultUrl=null,resultName='',resultFile=null,
-    exportCfgSnapshot=null;
+    exportCfgSnapshot=null,
     wakeLock=null,exportCancelled=false,drawRaf=0,exportStartedAt=0,
     exportState='idle',exportLive=false,lastFrameMediaTime=-1,lastFrameAt=0,
     stallNotified=false,lastMediaSessionPct=-1;
@@ -988,6 +1048,7 @@ $('treatBtn').onclick=async()=>{
   // do salvamento (prévia, caminho rápido, tradicional e tela de resultado),
   // mesmo que algo tente mudar os controles no meio do caminho
   const cfgExport={...cfg}; exportCfgSnapshot=cfgExport;
+  exportCancelled=false;
   exporting=true; // trava preset/sliders já na preparação
   $('treatBtn').disabled=true;
   try{
@@ -1000,6 +1061,7 @@ $('treatBtn').onclick=async()=>{
     toast('Não consegui preparar o tratamento. Tente de novo.');
     return;
   }
+  if(exportCancelled){ finishExportUI(); return; } // cancelou na preparação
   exportCancelled=false; exportLive=false;
   exportState='idle'; setExportState('start'); stallNotified=false;
   setAB(true);                       // exporta sempre o tratado
@@ -1153,6 +1215,8 @@ function finishExportUI(){
   $('progressOverlay').classList.remove('on');
   $('treatBtn').disabled=!hasVideo; $('playBtn').disabled=false; $('seek').disabled=false;
   setExportState('reset');
+  // lixeira durante o tratamento: o cancelamento terminou, agora limpa
+  if(pendingClear) setTimeout(doClearAll,0);
 }
 async function onExportStop(){
   const elapsedMs=performance.now()-exportStartedAt;
@@ -2241,8 +2305,35 @@ $('installBtn').onclick=async()=>{
   installPrompt=null; $('installBtn').style.display='none';
 };
 syncUI();
+$('appVersion').innerHTML='Versão do app: <b>'+APP_VERSION+'</b> — se a ajuda não mostrar esta versão, feche e abra o app de novo para atualizar.';
+// Abertura sempre no preset, também quando o Android traz o app de volta
+// da memória sem recarregar a página (bfcache/PWA suspenso): pageshow com
+// persisted, ou retorno após ficar oculto por mais de 20 s (trocar de app
+// e voltar). Nunca durante um tratamento (a foto dos ajustes já protege a
+// exportação, e resetar no meio confundiria a tela).
+let hiddenAt=0;
+window.addEventListener('pageshow',e=>{
+  if(e.persisted&&!exporting) resetToDefaultPreset();
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){ hiddenAt=Date.now(); return; }
+  if(!exporting&&hiddenAt&&Date.now()-hiddenAt>20000) resetToDefaultPreset();
+  hiddenAt=0;
+});
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  // updateViaCache:'none' + reg.update(): a checagem do sw.js não usa o
+  // cache HTTP (o GitHub Pages manda max-age=600, e era assim que uma
+  // versão nova podia demorar a aparecer no aparelho)
+  let swReloaded=false;
+  const hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(!hadController||swReloaded||exporting) return;
+    swReloaded=true;
+    toast('Nova versão instalada. Atualizando…');
+    setTimeout(()=>location.reload(),600);
+  });
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
+    .then(reg=>reg.update()).catch(()=>{});
 }
 </script>
 </body>
