@@ -21,15 +21,19 @@ próprio celular; nenhum vídeo é enviado para servidor.
    ligado por padrão; em arquivo grande a medição é por amostragem de
    trechos); o slider **Volume final** é só ajuste fino.
    As escolhas ficam salvas; **Restaurar padrão** volta à configuração de fábrica.
-5. **Tratar e salvar vídeo**: o tratamento leva o tempo do vídeo (tempo real,
-   no aparelho), com barra de progresso e botão cancelar. Para usar outros
-   apps enquanto trata, toque em **Janelinha flutuante** na tela de progresso
-   (Picture-in-Picture): o tratamento continua na janelinha por cima dos
-   outros apps, sem baixar resolução nem bitrate, e o app avisa com
-   notificação e vibração ao terminar. Não feche o app, não feche a
-   janelinha e não bloqueie a tela — se acontecer, o tratamento pausa
-   limpo (sem buraco nem quadro congelado no arquivo) e continua de onde
-   parou ao voltar. No fim, **Compartilhar** ou **Baixar** o vídeo pronto.
+5. **Tratar e salvar vídeo**: o app tenta primeiro o **caminho rápido**
+   (v6): copia a imagem do vídeo sem reencodar — qualidade idêntica, bit a
+   bit — e trata só o áudio, fora do tempo real, então costuma terminar
+   bem antes da duração do vídeo e dá para usar outros apps enquanto isso,
+   sem janelinha, com aviso por notificação e vibração ao terminar. Não
+   feche o app (o Android encerra o processo e o tratamento se perde) e
+   evite bloquear a tela por muito tempo (o Android pode pausar/encerrar
+   o app). Se o arquivo não servir para o caminho rápido, o app cai
+   sozinho para o caminho tradicional em tempo real (leva o tempo do
+   vídeo), com a **Janelinha flutuante** para usar outros apps; nesse
+   caminho, fechar a janelinha ou bloquear a tela pausa limpo e continua
+   de onde parou ao voltar. Nos dois caminhos a qualidade é a mesma:
+   nada é reduzido para acelerar. No fim, **Compartilhar** ou **Baixar**.
 
 ## Dica da lapela
 
@@ -132,3 +136,31 @@ lerem o tempo certo.
   teste dedicado no aparelho com vídeo curto primeiro, mantendo o caminho
   atual como reserva. `playbackRate` maior foi descartado: encurtaria o
   arquivo e deformaria a voz.
+
+- **v6** — **caminho rápido fora do tempo real** (o relato do aparelho na
+  v5: a janelinha flutuante aparecia, mas a porcentagem só andava com o
+  app na tela — página oculta não apresenta frames no Chrome Android
+  dele). Agora o app tenta primeiro um pipeline WebCodecs: demux com
+  **mp4box.js 0.5.2** (só parseia o `moov`/tabela de amostras; os dados
+  são lidos em janelas via `File.slice`, memória proporcional à janela,
+  mesmo com `moov` no fim e arquivo de centenas de MB), **cópia dos
+  pacotes H.264 sem reencodar** quando compatível (qualidade bit a bit,
+  rotação `tkhd` e timestamps/B-frames preservados), reencode H.264 na
+  mesma resolução (teto 1080×1920) e mesmo bitrate da v5 quando não dá
+  para copiar (HEVC/VP9/AV1, 4K etc.), áudio decodificado por pacotes,
+  mesma cadeia tratada renderizada offline em trechos (com pré-rolo para
+  não "piscar" na emenda), loudness e limitador na mesma ordem, AAC
+  192 kbps, e mux com **mp4-muxer 5.2.2** em streaming para Blob em
+  partes. Bibliotecas via CDN com versão fixa (jsDelivr, unpkg de
+  reserva; ~147 KB + ~32 KB, ~40 KB gzip no total), carregadas só ao
+  tratar e guardadas pelo service worker (cache
+  `videocomvozdeestudio-v6`) para funcionar offline depois da primeira
+  vez. Progresso real por amostras processadas; WakeLock, Media Session,
+  notificação e vibração mantidos. **Qualquer falha** (codec não
+  suportado, MP4 fragmentado, edit list complexa, WebM de entrada, CDN
+  fora do ar na primeira vez, arquivo >~1,5 GB ou vídeo >30 min) volta
+  ao caminho tradicional da v5, intacto como reserva, com aviso
+  discreto. Limites honestos: fechar o app perde o tratamento; bloquear
+  a tela por muito tempo pode fazer o Android congelar/matar a página;
+  o tempo do caminho rápido depende do aparelho (cópia de imagem tende a
+  ser bem mais rápida que o tempo real, sem promessa de número).

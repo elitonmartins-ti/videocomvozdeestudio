@@ -1,4 +1,4 @@
-# Vídeo com Voz de Estúdio v5
+# Vídeo com Voz de Estúdio v6
 
 Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem
 estourar) e salve o vídeo pronto para postar.
@@ -37,12 +37,14 @@ repositório público fica visível.
    45/100); tocar nele ou em **Restaurar padrão** volta a esses números.
    Dá para desligar no interruptor **Normalizar volume (loudness)**; o
    slider **Volume final** é só um ajuste fino por cima.
-4. **Tratar e salvar vídeo** — leva o tempo do vídeo, em tempo real. Para
-   usar outros apps enquanto trata, toque em **Janelinha flutuante** na
-   tela de progresso: o tratamento continua numa janelinha por cima dos
-   outros apps, na mesma qualidade, e o app avisa com notificação e
-   vibração quando terminar. Não feche o app, não feche a janelinha e não
-   bloqueie a tela.
+4. **Tratar e salvar vídeo** — o app tenta primeiro o **caminho rápido**:
+   copia a imagem do vídeo sem reencodar (qualidade idêntica) e trata só
+   o áudio, fora do tempo real. Costuma terminar bem antes da duração do
+   vídeo e dá para usar outros apps enquanto isso, sem janelinha; ele
+   avisa com notificação e vibração quando terminar. Não feche o app e
+   evite bloquear a tela por muito tempo. Se o arquivo não servir para o
+   caminho rápido, o app trata do jeito tradicional, em tempo real, com
+   a **Janelinha flutuante** para usar outros apps.
 5. **Compartilhar** (direto para o TikTok) ou **Baixar** para Downloads.
 
 ## Privacidade
@@ -56,13 +58,23 @@ servidor. Sem login, sem conta, sem rastreamento.
 - **Antirruído da lapela**: grave com ele **desligado** e deixe o app limpar.
   O app melhora muito o já gravado, mas não recupera o que o antirruído
   já apagou da voz.
-- **Tempo real**: tratar um vídeo de 4 minutos leva ~4 minutos. Dá para
-  sair para outros apps com a **janelinha flutuante** (botão na tela de
-  progresso), sem baixar a qualidade; o app avisa quando terminar. O que
-  não pode: fechar o app (encerra o processo), fechar a janelinha ou
-  bloquear a tela — nesses casos o tratamento **pausa limpo**, sem
-  estragar o arquivo, e continua de onde parou quando você voltar. O
-  Android também pode encerrar o app em segundo plano se faltar memória.
+- **Tempo de tratamento**: no **caminho rápido** (o normal para MP4
+  H.264), a imagem é copiada sem perda e só o áudio é tratado, fora do
+  tempo real — tende a terminar bem antes da duração do vídeo, sem
+  promessa de número, e dá para usar outros apps enquanto isso. O que
+  não pode: **fechar o app** (o Android encerra o processo e o
+  tratamento se perde); bloquear a tela por muito tempo também pode
+  fazer o Android pausar ou encerrar o app. Se o arquivo não servir
+  para o caminho rápido (formato/codec diferente, arquivo gigante), o
+  app cai para o **caminho tradicional em tempo real** (vídeo de 4
+  minutos leva ~4 minutos), com a **janelinha flutuante** para usar
+  outros apps; fechar a janelinha ou bloquear a tela **pausa limpo**,
+  sem estragar o arquivo, e continua ao voltar. Nos dois caminhos a
+  qualidade é a mesma: nada é reduzido para acelerar.
+- **Primeira vez**: o caminho rápido usa duas bibliotecas pequenas
+  baixadas de CDN (só código, nenhum vídeo sai do celular); depois da
+  primeira vez elas ficam guardadas e funciona offline. Sem internet na
+  primeira vez, o app usa o caminho tradicional.
 - **Redução de ruído** é um gate/expander suave (fecha o fundo entre as
   frases), não uma remoção espectral tipo IA: ruído constante *durante* a fala
   diminui menos que o fundo entre frases.
@@ -80,6 +92,6 @@ servidor. Sem login, sem conta, sem rastreamento.
 
 - `index.html` — o app inteiro (interface + lógica + cadeia de áudio).
 - `manifest.webmanifest` + `sw.js` — instalação como app e uso offline
-  (cache `videocomvozdeestudio-v5`).
+  (cache `videocomvozdeestudio-v6`).
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones do app.
 - `logo.svg` / `logo.png` — logotipo/símbolo (vetor e imagem).

@@ -260,7 +260,7 @@ section{padding:14px 14px 0}
 
 <div id="ctaWrap">
   <button id="treatBtn" type="button" disabled>Tratar e salvar vídeo</button>
-  <div id="ctaNote">Escolha um vídeo para começar. O tratamento leva o tempo do vídeo, mas dá para sair para outros apps com a janelinha flutuante.</div>
+  <div id="ctaNote">Escolha um vídeo para começar. O tratamento é rápido e dá para usar outros apps enquanto ele acontece, sem reduzir a qualidade.</div>
 </div>
 
 <div id="help">
@@ -270,7 +270,7 @@ section{padding:14px 14px 0}
   <p><b>Normalizar volume:</b> o app mede o volume percebido (loudness) da voz tratada e ajusta sozinho para ≈ <b>−14 LUFS</b>, o padrão do TikTok/YouTube — assim nenhum vídeo sai baixinho nem alto demais, e o pico continua seguro. O slider <b>Volume final</b> vira só um ajuste fino por cima disso. Em arquivo grande ou que o navegador não decodifica inteiro, a medição é feita por amostragem: o app ouve trechos espalhados do vídeo (mudo, em segundo plano) e estima o volume — a leitura mostra “(amostragem)”. Só se nem assim der para medir é que o tratamento segue sem normalizar.</p>
   <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
   <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
-  <p><b>Vídeo longo:</b> ao tratar, toque em <b>Janelinha flutuante</b> e use outros apps normalmente — o tratamento continua na janelinha por cima da tela, e o app avisa com notificação e vibração quando terminar. O que não pode: <b>fechar o app</b>, fechar a janelinha ou <b>bloquear a tela</b> — se isso acontecer, o tratamento pausa sozinho (sem estragar o arquivo) e continua de onde parou quando você voltar ao app. A duração continua sendo o tempo do vídeo: é o preço de processar tudo no aparelho, sem servidor.</p>
+  <p><b>Vídeo longo:</b> o app tenta primeiro o <b>caminho rápido</b>: copia a imagem do vídeo sem reencodar (qualidade idêntica, bit a bit) e trata só o áudio, fora do tempo real — costuma terminar bem antes da duração do vídeo, e você pode usar outros apps enquanto isso, sem janelinha. Ele avisa com notificação e vibração quando terminar. O que não pode é <b>fechar o app</b>: se fechar, o Android encerra o processo e o tratamento se perde; bloquear a tela por muito tempo também pode fazer o Android pausar ou encerrar o app. Se o arquivo não servir para o caminho rápido (formato/codec diferente), o app cai sozinho para o caminho tradicional em tempo real, com a <b>Janelinha flutuante</b> para usar outros apps — nesse caminho, fechar a janelinha ou bloquear a tela pausa o tratamento sem estragar o arquivo, e ele continua de onde parou ao voltar. Nos dois caminhos a qualidade é a mesma: nada é reduzido para acelerar.</p>
 </div>
 <div style="height:26px"></div>
 
@@ -278,7 +278,7 @@ section{padding:14px 14px 0}
   <h2>Tratando a voz…</h2>
   <div id="progPct">0%</div>
   <div id="progBar"><div id="progFill"></div></div>
-  <p id="progMsg">O tratamento acontece em tempo real, no seu celular, e leva o tempo do vídeo. Para usar outros apps enquanto isso, toque na janelinha flutuante: o vídeo continua tratando numa janelinha por cima dos outros apps. Não feche o app e não bloqueie a tela.</p>
+  <p id="progMsg">Tratando no seu celular. Pode usar outros apps enquanto isso; só não feche este app. O app avisa quando terminar.</p>
   <p id="progHint"></p>
   <button id="pipBtn" type="button">Janelinha flutuante — usar outros apps</button>
   <button class="ghostBtn" id="cancelBtn" type="button">Cancelar</button>
@@ -704,10 +704,13 @@ async function decodeForLoudness(file){
   const buf=await ctx.decodeAudioData(await file.arrayBuffer());
   return buf;
 }
-async function renderTreatedOffline(buf){
-  const fs=buf.sampleRate, v=chainValues(cfg);
-  const off=new OfflineAudioContext(buf.numberOfChannels,buf.length,fs);
-  const src=off.createBufferSource(); src.buffer=buf;
+/* monta a mesma cadeia tratada num OfflineAudioContext. opts.finalGain e
+   opts.normGain entram antes do limiter (que é o último, igual à cadeia ao
+   vivo); sem opts, é a medição de loudness: só compensação, sem volume,
+   sem normalização e sem limiter. */
+async function buildOfflineChain(off,channels,opts){
+  opts=opts||{};
+  const v=chainValues(cfg);
   const hp=off.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=75; hp.Q.value=0.7;
   const mk=(type,freq,gain,q)=>{ const f=off.createBiquadFilter(); f.type=type;
     f.frequency.value=freq; f.gain.value=gain; if(q)f.Q.value=q; return f; };
@@ -716,13 +719,14 @@ async function renderTreatedOffline(buf){
   const c=off.createDynamicsCompressor();
   c.threshold.value=v.compThr; c.ratio.value=v.compRatio;
   c.knee.value=18; c.attack.value=0.004; c.release.value=0.18;
-  const g=off.createGain(); g.gain.value=v.makeup; // sem volume, sem normalização
+  const g=off.createGain();
+  g.gain.value=opts.finalGain!=null?opts.finalGain:v.makeup;
   let head=hp;
-  try{ // mesmo worklet da cadeia ao vivo; se falhar, mede sem o gate
+  try{ // mesmo worklet da cadeia ao vivo; se falhar, segue sem o gate
     const url=URL.createObjectURL(new Blob([GATE_WORKLET],{type:'application/javascript'}));
     await off.audioWorklet.addModule(url); URL.revokeObjectURL(url);
     const gate=new AudioWorkletNode(off,'voz-gate',{numberOfInputs:1,numberOfOutputs:1,
-      outputChannelCount:[buf.numberOfChannels]});
+      outputChannelCount:[channels]});
     gate.parameters.get('threshold').value=v.gateThr;
     gate.parameters.get('floor').value=v.gateFloor;
     gate.parameters.get('softClip').value=v.softClip;
@@ -730,8 +734,26 @@ async function renderTreatedOffline(buf){
     gate.parameters.get('harsh').value=v.harsh;
     hp.connect(gate); head=gate;
   }catch(e){}
-  src.connect(hp); head.connect(bass); bass.connect(mud); mud.connect(pres);
-  pres.connect(air); air.connect(c); c.connect(g); g.connect(off.destination);
+  head.connect(bass); bass.connect(mud); mud.connect(pres);
+  pres.connect(air); air.connect(c); c.connect(g);
+  let tail=g;
+  if(opts.normGain!=null){
+    const ng=off.createGain(); ng.gain.value=opts.normGain;
+    g.connect(ng); tail=ng;
+  }
+  if(opts.limiter){
+    const lim=off.createDynamicsCompressor();
+    lim.threshold.value=-4.5; lim.knee.value=2; lim.ratio.value=20;
+    lim.attack.value=0.001; lim.release.value=0.25;
+    tail.connect(lim); tail=lim;
+  }
+  tail.connect(off.destination);
+  return hp; // entrada da cadeia
+}
+async function renderTreatedOffline(buf){
+  const off=new OfflineAudioContext(buf.numberOfChannels,buf.length,buf.sampleRate);
+  const src=off.createBufferSource(); src.buffer=buf;
+  src.connect(await buildOfflineChain(off,buf.numberOfChannels));
   src.start();
   return off.startRendering();
 }
@@ -1019,8 +1041,8 @@ vid.addEventListener('loadedmetadata',async()=>{
   $('transport').classList.add('on'); $('abRow').classList.add('on');
   $('fileRow').classList.add('on'); $('privLine').classList.add('on');
   $('treatBtn').disabled=false;
-  $('ctaNote').textContent='O tratamento leva o tempo do vídeo ('+fmtTime(vid.duration)+
-    '), mas dá para usar outros apps com a janelinha flutuante. Nada sai do celular.';
+  $('ctaNote').textContent='Vídeo de '+fmtTime(vid.duration)+
+    ': o tratamento tenta o caminho rápido (imagem copiada sem perda, só o áudio tratado) e dá para usar outros apps enquanto isso. Nada sai do celular.';
   updateTransport(); updateLoudRow();
   if(loud.file) analyzeLoudness(loud.file); // mede em segundo plano
   // alguns vídeos (WebM) chegam com duração infinita: força o cálculo
@@ -1231,7 +1253,6 @@ $('pipBtn').onclick=async()=>{
 
 $('treatBtn').onclick=async()=>{
   if(exporting||!hasVideo) return;
-  if(!window.MediaRecorder){ toast('Este navegador não grava vídeo (MediaRecorder). Use o Chrome atualizado.'); return; }
   // permissão de notificação pedida no gesto; negar não impede o tratamento
   if('Notification' in window&&Notification.permission==='default')
     Notification.requestPermission().catch(()=>{});
@@ -1245,14 +1266,48 @@ $('treatBtn').onclick=async()=>{
   exporting=true; exportCancelled=false; exportLive=false;
   exportState='idle'; setExportState('start'); stallNotified=false;
   setAB(true);                       // exporta sempre o tratado
+  vid.pause();
   monitorGain.gain.value=0;          // sem som no alto-falante durante o processo
   $('treatBtn').disabled=true; $('playBtn').disabled=true; $('seek').disabled=true;
   $('progressOverlay').classList.add('on');
-  $('pipBtn').classList.toggle('on',pipSupported());
-  progHint(pipSupported()?'':'Este aparelho não abriu a janelinha flutuante: fique nesta tela até terminar.');
+  $('pipBtn').classList.remove('on');
+  progHint('');
   setProgress(0);
   setupMediaSession();
   await requestWake();
+  exportStartedAt=performance.now();
+  // v6: primeiro o caminho rápido (WebCodecs, fora do tempo real, imagem
+  // copiada sem perda quando dá). Se o arquivo/aparelho não servir, ou se
+  // algo falhar no meio, cai para o caminho tradicional (tempo real + PiP)
+  // sem perder o vídeo dele. Cancelar não cai para o tradicional.
+  try{
+    const fast=await tryFastExport();
+    if(exportCancelled){ finishExportUI(); toast('Tratamento cancelado. Nada foi salvo.'); return; }
+    if(fast){
+      setExportState('done');
+      finishExportUI();
+      showResult(fast.blob,'mp4',fast.durMs,fast.label);
+      return;
+    }
+  }catch(e){
+    if(exportCancelled){ finishExportUI(); toast('Tratamento cancelado. Nada foi salvo.'); return; }
+    console.warn('caminho rápido falhou, usando o tradicional',e);
+    toast('O caminho rápido não funcionou neste arquivo. Tratando do jeito tradicional, em tempo real — a qualidade é a mesma.');
+  }
+  if(!window.MediaRecorder){
+    finishExportUI();
+    toast('Este navegador não grava vídeo (MediaRecorder). Use o Chrome atualizado.');
+    return;
+  }
+  await startLegacyExport();
+};
+/* caminho tradicional (v5): tempo real, canvas + MediaRecorder, janelinha
+   flutuante e pausa limpa. Continua intacto como reserva do caminho rápido. */
+async function startLegacyExport(){
+  $('progMsg').textContent='O tratamento acontece em tempo real, no seu celular, e leva o tempo do vídeo. Para usar outros apps enquanto isso, toque na janelinha flutuante: o vídeo continua tratando numa janelinha por cima dos outros apps. Não feche o app e não bloqueie a tela.';
+  $('pipBtn').classList.toggle('on',pipSupported());
+  progHint(pipSupported()?'':'Este aparelho não abriu a janelinha flutuante: fique nesta tela até terminar.');
+  setProgress(0);
 
   // resolução original, teto 1080x1920 mantendo proporção (sem esticar) —
   // idêntico à v4: sair da tela não custa qualidade
@@ -1300,7 +1355,7 @@ $('treatBtn').onclick=async()=>{
   if(inPiP()) setExportState('pip-enter');
   lastFrameAt=performance.now();
   vid.addEventListener('ended',onVideoEnded,{once:true});
-};
+}
 function onVideoEnded(){
   if(!exporting) return;
   setExportState('ended');
@@ -1315,7 +1370,7 @@ function setProgress(p){
    Timer em página oculta é estrangulado (~1x/s), o que basta para detectar
    e pausar limpo; quem mantém o fluxo cheio é o PiP, não o timer. */
 setInterval(()=>{
-  if(!exporting) return;
+  if(!exporting||fastExporting) return;
   if(isFinite(vid.duration)&&vid.duration>0)
     setProgress(Math.min(1,vid.currentTime/vid.duration));
   if(!exportLive||exportState==='stalled'||exportState==='finishing') return;
@@ -1328,6 +1383,7 @@ setInterval(()=>{
      vid.currentTime-lastFrameMediaTime>1.5) stallExport('no-frames');
 },500);
 vid.addEventListener('pause',()=>{
+  if(fastExporting) return;
   if(exportLive&&exportState!=='stalled'&&exportState!=='finishing'&&
      !vid.ended&&performance.now()-exportStartedAt>1500)
     stallExport('paused');
@@ -1340,13 +1396,15 @@ $('cancelBtn').onclick=()=>cancelExport();
 function cancelExport(){
   if(!exporting) return;
   exportCancelled=true;
+  if(fastExporting){ progHint('Cancelando…'); return; }
   setExportState('cancel');
   vid.removeEventListener('ended',onVideoEnded);
   vid.pause();
   if(recorder&&recorder.state!=='inactive') recorder.stop(); else finishExportUI();
 }
 function finishExportUI(){
-  exporting=false; exportLive=false; cancelAnimationFrame(drawRaf);
+  exporting=false; exportLive=false; fastExporting=false;
+  cancelAnimationFrame(drawRaf);
   if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock=null; }
   if(monitorGain) monitorGain.gain.value=1;
   clearMediaSession();
@@ -1368,8 +1426,15 @@ async function onExportStop(){
   const type=((recorder&&recorder.mimeType)||'video/webm').split(';')[0];
   const ext=type.includes('mp4')?'mp4':'webm';
   const durMs=isFinite(vid.duration)&&vid.duration>0?vid.duration*1000:elapsedMs;
-  resultBlob=await fixRecordedDuration(new Blob(chunks,{type}),type,durMs);
+  const blob=await fixRecordedDuration(new Blob(chunks,{type}),type,durMs);
   chunks=[];
+  showResult(blob,ext,durMs,'voz tratada no preset aplicado');
+}
+function showResult(blob,ext,durMs,label){
+  // MIME base, sem ";codecs=...": com o parâmetro de codec o Android recusa
+  // o arquivo no navigator.share/canShare (lição do RostoNoCanto).
+  const type=ext==='mp4'?'video/mp4':'video/webm';
+  resultBlob=blob;
   if(resultUrl) URL.revokeObjectURL(resultUrl);
   resultUrl=URL.createObjectURL(resultBlob);
   const base=videoName.replace(/\.[^.]+$/,'')||'video';
@@ -1377,7 +1442,7 @@ async function onExportStop(){
   resultFile=new File([resultBlob],resultName,{type});
   $('resultVideo').src=resultUrl;
   $('resultInfo').textContent=resultName+' • '+(resultBlob.size/1048576).toFixed(1)+
-    ' MB • '+fmtTime(durMs/1000)+' • voz tratada no preset aplicado'+
+    ' MB • '+fmtTime(durMs/1000)+' • '+label+
     (cfg.normalize&&loud.state==='ready'
       ? ' • volume ≈ '+Math.round(loud.treatedLufs+loud.normGainDb+
           20*Math.log10(cfg.volume/100))+' LUFS' : '');
@@ -1621,6 +1686,759 @@ async function fixRecordedDuration(blob,type,durMs){
   return blob;
 }
 // duracao-fim
+
+/* ---------------- caminho rápido (v6): WebCodecs fora do tempo real ----
+   Relato do aparelho na v5: com a janelinha flutuante sobre outros apps, a
+   porcentagem parava — no Chrome Android dele, página oculta não apresenta
+   frames, então o desenho no canvas congela e o vigia pausa limpo (seguro,
+   mas não resolve). A v6 ataca a raiz: processar fora do tempo real.
+   - Demux: mp4box.js (GPAC, BSD-3) só para parsear o moov e a tabela de
+     amostras; os dados de cada amostra são lidos depois via File.slice,
+     em janelas de tempo. Memória O(janela), mesmo com moov no fim do
+     arquivo e arquivo de centenas de MB — nada de carregar tudo de uma vez.
+   - Vídeo H.264 compatível: pacotes COPIADOS sem reencodar (qualidade bit
+     a bit, rotação e timestamps preservados, incluindo atraso de B-frame
+     via compositionTimeOffset). É o caso típico dos vídeos dele.
+   - Vídeo incompatível (HEVC/VP9/AV1, maior que o teto, NAL estranho):
+     reencoda com VideoDecoder/VideoEncoder H.264 na mesma resolução
+     (teto 1080x1920) e mesmo bitrate da v5, com backpressure.
+   - Áudio: AudioDecoder por pacotes -> PCM em trechos -> a MESMA cadeia
+     tratada renderizada offline por trecho (com pré-rolo para o estado do
+     gate/compressor não "piscar" na emenda), loudness e limiter na mesma
+     ordem da cadeia ao vivo -> AudioEncoder AAC 192 kbps.
+   - Mux: mp4-muxer (Vanilagy, MIT) com StreamTarget; os pedaços viram
+     partes de Blob (o navegador pode despejar para disco). Bibliotecas via
+     CDN com versão fixa (jsDelivr, unpkg de reserva), carregadas só ao
+     tratar e guardadas pelo service worker para funcionar offline depois
+     da primeira vez: mp4box 0.5.2 (~147 KB, ~31 KB gzip) e mp4-muxer 5.2.2
+     (~32 KB, ~9,5 KB gzip).
+   - Tudo na main thread com yields por MessageChannel (timer em página
+     oculta é estrangulado; MessageChannel e as promessas dos codecs, não):
+     OfflineAudioContext + AudioWorklet do gate não rodam em worker, e é a
+     cadeia offline que garante o mesmo tratamento. WakeLock, Media
+     Session, notificação e vibração continuam; progresso é real
+     (amostras processadas).
+   - Qualquer falha (codec, CDN fora do ar na primeira vez, demux/mux)
+     volta ao caminho tradicional da v5, que continua intacto como
+     reserva. WebM de entrada também vai pelo tradicional.
+   Limites honestos: fechar o app encerra o processo e perde o tratamento;
+   bloquear a tela por muito tempo pode fazer o Android congelar/matar a
+   página. Arquivo acima de ~1,5 GB ou vídeo acima de 30 min vai pelo
+   caminho tradicional (o Blob de saída e as tabelas de amostras pesam). */
+let fastExporting=false, fastLibsPromise=null;
+const FAST_MAX_SIZE=1536*1048576, FAST_MAX_DUR=1800;
+
+// fastpath-inicio
+// rotação (0/90/180/270) da matriz tkhd, ou null se não for rotação pura
+function rotationFromMatrix(m){
+  if(!m||m.length<9) return 0;
+  const a=m[0]/65536,b=m[1]/65536,c=m[3]/65536,d=m[4]/65536;
+  const tol=0.02;
+  const near=(x,y)=>Math.abs(x-y)<tol;
+  if(near(a,1)&&near(b,0)&&near(c,0)&&near(d,1)) return 0;
+  if(near(a,0)&&near(b,1)&&near(c,-1)&&near(d,0)) return 90;
+  if(near(a,-1)&&near(b,0)&&near(c,0)&&near(d,-1)) return 180;
+  if(near(a,0)&&near(b,-1)&&near(c,1)&&near(d,0)) return 270;
+  return null;
+}
+// deslocamento de edit list em segundos; null se a edição for complexa
+// (vários segmentos, dwell, taxa diferente de 1) — aí é caminho tradicional
+function editOffsetSec(track,movieTimescale){
+  const edits=track&&track.edits;
+  if(!edits||!edits.length) return 0;
+  const okRate=e=>e.media_rate_integer===1&&e.media_rate_fraction===0;
+  if(edits.length===1){
+    const e=edits[0];
+    if(e.media_time<0||!okRate(e)) return null;
+    return e.media_time/track.timescale;
+  }
+  // dwell (espera inicial, ex.: áudio que começa depois) + um segmento:
+  // apresentação = tempo da mídia - espera
+  if(edits.length===2&&edits[0].media_time===-1&&movieTimescale>0&&
+     edits[1].media_time>=0&&okRate(edits[1]))
+    return edits[1].media_time/track.timescale-
+      edits[0].segment_duration/movieTimescale;
+  return null;
+}
+// escolha do caminho, pura e testável
+function chooseFastPath(p){
+  const legacy=reason=>({mode:'legacy',reason});
+  if(!p.video||!p.audio) return legacy('sem faixa de vídeo ou de áudio');
+  if(!p.hasWebCodecs) return legacy('sem WebCodecs');
+  if(!p.aacEncode) return legacy('sem codificador AAC');
+  if(!p.audio.decodeOk) return legacy('áudio não decodificável');
+  if(p.isFragmented) return legacy('MP4 fragmentado');
+  if(!p.editsOk) return legacy('edit list complexa');
+  if(p.fileSize>FAST_MAX_SIZE) return legacy('arquivo grande demais');
+  if(p.duration>FAST_MAX_DUR) return legacy('vídeo longo demais');
+  if(p.audio.channels<1||p.audio.channels>2) return legacy('canais de áudio');
+  if(p.audio.sampleRate<8000||p.audio.sampleRate>96000)
+    return legacy('taxa de amostragem');
+  if(p.video.rotation===null) return legacy('rotação não suportada');
+  const pixels=p.video.width*p.video.height;
+  const copyOk=/^avc1\./.test(p.video.codec)&&p.video.lengthSize===3&&
+    pixels<=1920*1080&&p.video.width<=1920&&p.video.height<=1920;
+  if(copyOk) return {mode:'copy',reason:'H.264 compatível: cópia sem perda'};
+  if(p.video.decodeOk&&p.video.encodeOk)
+    return {mode:'reencode',reason:'reencodar na mesma qualidade da v5'};
+  return legacy('codec de vídeo não suportado');
+}
+// AudioSpecificConfig de dentro do esds (descritor tag 0x05)
+function parseAscFromEsds(data){
+  const u8=data instanceof Uint8Array?data:Uint8Array.from(Object.values(data||{}));
+  const readDesc=(pos,end)=>{
+    if(pos>=end) return null;
+    const tag=u8[pos]; let p=pos+1,size=0,n=0;
+    while(p<end&&n<4){ const b=u8[p++]; n++;
+      size=(size<<7)|(b&0x7F); if(!(b&0x80)) break; }
+    return {tag,start:p,size,end:Math.min(end,p+size),next:p+size};
+  };
+  const walk=(pos,end)=>{
+    let d;
+    while((d=readDesc(pos,end))){
+      if(d.tag===0x05) return u8.slice(d.start,d.end);
+      if(d.tag===0x03){ // ES_Descriptor: 3 bytes de cabeçalho antes dos filhos
+        const inner=walk(d.start+3,d.end); if(inner) return inner;
+      }else if(d.tag===0x04){ // DecoderConfigDescriptor: 13 bytes fixos
+        const inner=walk(d.start+13,d.end); if(inner) return inner;
+      }
+      if(d.next<=pos) break;
+      pos=d.next;
+    }
+    return null;
+  };
+  return walk(0,u8.length);
+}
+// avcC reconstruído da descrição parseada (reserva se não der para ler os
+// bytes crus da box no arquivo)
+function avcCFromDescription(desc){
+  const c=desc&&desc.avcC;
+  if(!c||!c.SPS||!c.PPS) return null;
+  const nalu=s=>s instanceof Uint8Array?s
+    :Uint8Array.from(Object.values(s.nalu||s.data||s));
+  const parts=[Uint8Array.from([c.configurationVersion,c.AVCProfileIndication,
+    c.profile_compatibility,c.AVCLevelIndication,
+    0xFC|(c.lengthSizeMinusOne&3),0xE0|(c.SPS.length&31)])];
+  for(const s of c.SPS){ const d=nalu(s);
+    parts.push(Uint8Array.from([d.length>>8,d.length&255]),d); }
+  parts.push(Uint8Array.from([c.PPS.length&255]));
+  for(const s of c.PPS){ const d=nalu(s);
+    parts.push(Uint8Array.from([d.length>>8,d.length&255]),d); }
+  if(c.ext&&c.ext.length) parts.push(Uint8Array.from(Object.values(c.ext)));
+  let n=0; for(const part of parts) n+=part.length;
+  const out=new Uint8Array(n); let o=0;
+  for(const part of parts){ out.set(part,o); o+=part.length; }
+  return out;
+}
+// monta as partes do Blob a partir dos pedaços posicionados do muxer;
+// escrita posterior por cima (patch de cabeçalho) vence a anterior
+function assembleSegments(segments){
+  let total=0;
+  for(const s of segments) total=Math.max(total,s.position+s.data.length);
+  if(total<=64*1048576){ // pequeno: um buffer só, patches na ordem de chegada
+    const out=new Uint8Array(total);
+    for(const s of segments) out.set(s.data,s.position);
+    return [out];
+  }
+  // grande: partes sem copiar tudo; escrita por cima do já escrito (patch
+  // de cabeçalho do muxer) é guardada e aplicada no fim sobre as partes
+  const parts=[],patches=[]; let curEnd=0;
+  for(const s of segments){
+    if(s.position>=curEnd){
+      if(s.position>curEnd) parts.push(new Uint8Array(s.position-curEnd));
+      if(s.data.length) parts.push(s.data);
+      curEnd=s.position+s.data.length;
+    }else if(s.position+s.data.length<=curEnd){
+      patches.push(s);
+    }else{
+      patches.push({position:s.position,
+        data:s.data.subarray(0,curEnd-s.position)});
+      const tail=s.data.subarray(curEnd-s.position);
+      parts.push(tail); curEnd+=tail.length;
+    }
+  }
+  for(const patch of patches){
+    let pos=patch.position,src=0,partStart=0;
+    for(const part of parts){
+      const partEnd=partStart+part.length;
+      if(pos<partEnd&&src<patch.data.length){
+        const from=Math.max(pos,partStart);
+        const n=Math.min(partEnd, patch.position+patch.data.length)-from;
+        if(n>0){ part.set(patch.data.subarray(src+(from-pos),
+          src+(from-pos)+n),from-partStart); }
+      }
+      partStart=partEnd;
+      if(partStart>=patch.position+patch.data.length) break;
+    }
+  }
+  return parts;
+}
+// string de codec AVC para o VideoEncoder conforme resolução/fps
+function avcCodecString(w,h,fps){
+  const mbps=w*h*Math.max(1,fps)/256; // macroblocos por segundo
+  const levels=[[11,11880],[21,19800],[31,108000],[32,216000],[40,245760],
+    [41,245760],[42,522240],[50,589824],[51,983040],[52,2073600]];
+  for(const [level,max] of levels)
+    if(mbps<=max) return 'avc1.6400'+level.toString(16).padStart(2,'0');
+  return 'avc1.640034';
+}
+// fastpath-fim
+
+function fastCancelError(){ const e=new Error('cancelado pelo usuário');
+  e.cancelled=true; return e; }
+function checkFastCancel(){ if(exportCancelled) throw fastCancelError(); }
+const yieldTask=()=>new Promise(r=>{
+  const ch=new MessageChannel();
+  ch.port1.onmessage=()=>r(); ch.port2.postMessage(0);
+});
+function loadScriptOnce(url){
+  return new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src=url; s.async=true;
+    const to=setTimeout(()=>{ s.remove();
+      reject(new Error('tempo esgotado carregando '+url)); },25000);
+    s.onload=()=>{ clearTimeout(to); resolve(); };
+    s.onerror=()=>{ clearTimeout(to); s.remove();
+      reject(new Error('falha carregando '+url)); };
+    document.head.appendChild(s);
+  });
+}
+async function loadFastLibs(){
+  if(window.MP4Box&&window.Mp4Muxer) return;
+  if(!fastLibsPromise) fastLibsPromise=(async()=>{
+    const libs=[
+      ['MP4Box',['https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js',
+                 'https://unpkg.com/mp4box@0.5.2/dist/mp4box.all.min.js']],
+      ['Mp4Muxer',['https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js',
+                   'https://unpkg.com/mp4-muxer@5.2.2/build/mp4-muxer.min.js']]
+    ];
+    for(const [name,urls] of libs){
+      if(window[name]) continue;
+      let lastErr=null;
+      for(const url of urls){
+        try{ await loadScriptOnce(url); if(window[name]) break; }
+        catch(e){ lastErr=e; }
+      }
+      if(!window[name]) throw lastErr||new Error(name+' não carregou');
+    }
+  })();
+  try{ await fastLibsPromise; }
+  catch(e){ fastLibsPromise=null; throw e; }
+}
+/* varre as boxes de topo (só cabeçalhos) e parseia ftyp+moov no mp4box,
+   esteja o moov no começo ou no fim. Devolve info, tabelas de amostras e
+   a correção de offset das boxes de descrição (o moov é alimentado logo
+   após o ftyp, então os offsets internos vêm deslocados). */
+async function probeMp4(file){
+  const boxes=[]; let off=0;
+  while(off+8<=file.size&&boxes.length<64){
+    checkFastCancel();
+    const head=new Uint8Array(await file.slice(off,off+16).arrayBuffer());
+    if(head.length<8) break;
+    const dv=new DataView(head.buffer,head.byteOffset,head.byteLength);
+    let size=dv.getUint32(0);
+    const type=String.fromCharCode(head[4],head[5],head[6],head[7]);
+    if(size===1) size=Number(dv.getBigUint64(8));
+    else if(size===0) size=file.size-off;
+    if(size<8||off+size>file.size+8) break;
+    boxes.push({type,off,size});
+    off+=size;
+  }
+  const ftyp=boxes.find(b=>b.type==='ftyp');
+  const moov=boxes.find(b=>b.type==='moov');
+  if(!ftyp||!moov) throw new Error('MP4 sem ftyp/moov reconhecível');
+  if(moov.size>256*1048576) throw new Error('moov grande demais');
+  const mp4=MP4Box.createFile();
+  let info=null,error=null;
+  mp4.onReady=i=>{ info=i; };
+  mp4.onError=e=>{ error=e; };
+  const feed=async(box,fileStart)=>{
+    const ab=await file.slice(box.off,box.off+box.size).arrayBuffer();
+    ab.fileStart=fileStart;
+    mp4.appendBuffer(ab);
+  };
+  await feed(ftyp,0);
+  await feed(moov,ftyp.size);
+  if(error||!info) throw new Error('mp4box não reconheceu o arquivo');
+  const samples={};
+  for(const t of info.tracks) samples[t.id]=mp4.getTrackSamplesInfo(t.id)||[];
+  return {info,samples,descOffsetCorrection:moov.off-ftyp.size};
+}
+async function readDescBoxBytes(file,box,correction){
+  if(!box||box.start==null||!box.size) return null;
+  const start=box.start+correction+(box.hdr_size||8);
+  const end=box.start+correction+box.size;
+  if(start<0||end>file.size||end<=start) return null;
+  return new Uint8Array(await file.slice(start,end).arrayBuffer());
+}
+function colorSpaceFromDesc(desc){
+  const colr=desc&&desc.colr;
+  if(!colr||colr.colour_type!=='nclx') return undefined;
+  const prim={1:'bt709',5:'bt470bg',6:'smpte170m'}[colr.colour_primaries];
+  const trans={1:'bt709',6:'smpte170m',13:'iec61966-2-1'}[colr.transfer_characteristics];
+  const matrix={0:'rgb',1:'bt709',5:'bt470bg',6:'smpte170m'}[colr.matrix_coefficients];
+  if(!prim||!trans||!matrix) return undefined;
+  return {primaries:prim,transfer:trans,matrix,
+    fullRange:!!colr.full_range_flag};
+}
+
+async function tryFastExport(){
+  const file=loud.file;
+  if(!file||!hasVideo) return null;
+  const head=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  if(head.length<12||String.fromCharCode(head[4],head[5],head[6],head[7])!=='ftyp')
+    return null; // WebM e afins: caminho tradicional
+  const hasWebCodecs=!!(window.VideoEncoder&&window.AudioEncoder&&
+    window.AudioDecoder&&window.EncodedVideoChunk);
+  if(!hasWebCodecs) return null;
+  fastExporting=true; // cancelar durante a preparação também é limpo
+  try{
+  await loadFastLibs(); // sem internet na 1ª vez: cai para o tradicional
+  checkFastCancel();
+  const {info,samples,descOffsetCorrection}=await probeMp4(file);
+  const vt=info.videoTracks&&info.videoTracks[0];
+  const at=info.audioTracks&&info.audioTracks[0];
+  if(!vt||!at) return null;
+  if(/^mp4a\.40\.(5|29)$/.test(at.codec)) return null; // HE-AAC/SBR
+  const vSamples=samples[vt.id]||[], aSamples=samples[at.id]||[];
+  if(!vSamples.length||!aSamples.length) return null;
+  const vEdit=editOffsetSec(vt,info.timescale), aEdit=editOffsetSec(at,info.timescale);
+  const rotation=rotationFromMatrix(vt.matrix);
+  const duration=Math.max(vt.duration/vt.timescale,at.duration/at.timescale);
+  const aacEncode=await AudioEncoder.isConfigSupported({
+    codec:'mp4a.40.2',sampleRate:at.audio.sample_rate,
+    numberOfChannels:at.audio.channel_count,bitrate:192000})
+    .then(r=>!!r.supported).catch(()=>false);
+  const audioDecodeOk=await AudioDecoder.isConfigSupported({
+    codec:at.codec,sampleRate:at.audio.sample_rate,
+    numberOfChannels:at.audio.channel_count})
+    .then(r=>!!r.supported).catch(()=>false);
+  // dimensões de exibição (rotação aplicada) e teto igual ao da v5
+  const dispW=(rotation===90||rotation===270)?vt.video.height:vt.video.width;
+  const dispH=(rotation===90||rotation===270)?vt.video.width:vt.video.height;
+  const scale=Math.min(1,1080/dispW,1920/dispH);
+  const outW=Math.max(2,Math.round(dispW*scale/2)*2);
+  const outH=Math.max(2,Math.round(dispH*scale/2)*2);
+  const fps=Math.max(1,Math.min(120,Math.round(vSamples.length/Math.max(0.1,duration))));
+  const vbps=Math.round(Math.min(16000000,Math.max(4000000,outW*outH*7)));
+  let videoDecodeOk=false,videoEncodeOk=false;
+  if(window.VideoDecoder){
+    videoDecodeOk=await VideoDecoder.isConfigSupported({
+      codec:vt.codec,codedWidth:vt.video.width,codedHeight:vt.video.height})
+      .then(r=>!!r.supported).catch(()=>false);
+    videoEncodeOk=await VideoEncoder.isConfigSupported({
+      codec:avcCodecString(outW,outH,fps),width:outW,height:outH,
+      bitrate:vbps,framerate:fps})
+      .then(r=>!!r.supported).catch(()=>false);
+  }
+  const desc0=vSamples[0].description;
+  const choice=chooseFastPath({
+    fileSize:file.size,duration,isFragmented:!!info.isFragmented,
+    hasWebCodecs,aacEncode,editsOk:vEdit!==null&&aEdit!==null,
+    video:{codec:vt.codec,width:vt.video.width,height:vt.video.height,
+      rotation,lengthSize:desc0&&desc0.avcC?desc0.avcC.lengthSizeMinusOne:null,
+      decodeOk:videoDecodeOk,encodeOk:videoEncodeOk},
+    audio:{codec:at.codec,channels:at.audio.channel_count,
+      sampleRate:at.audio.sample_rate,decodeOk:audioDecodeOk}
+  });
+  if(choice.mode==='legacy'){
+    console.info('caminho rápido não serve aqui:',choice.reason);
+    if(/grande|longo/.test(choice.reason))
+      toast('Arquivo muito grande para o caminho rápido; tratando do jeito tradicional, em tempo real.');
+    return null;
+  }
+  fastExporting=true;
+  $('progMsg').textContent='Caminho rápido: o tratamento roda fora do tempo real, no seu celular. Pode usar outros apps enquanto isso — só não feche este app, e evite bloquear a tela por muito tempo. Ele avisa quando terminar.';
+  progHint(choice.mode==='copy'
+    ?'Imagem copiada sem perda; só o áudio é tratado.'
+    :'Imagem reencodada na mesma resolução e bitrate; áudio tratado.');
+  try{
+    return await runFastPipeline({file,vt,at,vSamples,aSamples,vEdit,aEdit,
+      rotation,duration,choice,outW,outH,fps,vbps,descOffsetCorrection});
+  }finally{ fastExporting=false; }
+  }finally{ fastExporting=false; }
+}
+
+async function runFastPipeline(o){
+  const {file,vt,at,vSamples,aSamples,choice,rotation}=o;
+  const rate=at.audio.sample_rate, channels=at.audio.channel_count;
+  // Linha do tempo de saída ancorada no vídeo: primeiro DTS de vídeo = 0
+  // (o muxer não escreve edit list; faixa que começa depois teria a
+  // primeira amostra "esticada" e sairia adiantada). O áudio absorve o
+  // deslocamento relativo com silêncio inicial ou corte do que vem antes
+  // do vídeo — sincronia A/V preservada.
+  const vFirstDts=vSamples[0].dts/vt.timescale-o.vEdit;
+  const aFirstPts=aSamples[0].cts/at.timescale-o.aEdit;
+  const shift=-vFirstDts;
+  // no reencode o primeiro frame apresentado vira t=0; o áudio compensa
+  let vMinPtsNorm=Infinity;
+  for(const s of vSamples) vMinPtsNorm=Math.min(vMinPtsNorm,s.cts/vt.timescale-o.vEdit);
+  const audioShift=choice.mode==='copy'?shift:-vMinPtsNorm;
+  const vPtsUs=s=>Math.round(((s.cts/vt.timescale-o.vEdit)+shift)*1e6);
+  const vDts=s=>(s.dts/vt.timescale-o.vEdit)+shift;
+  const aPts=s=>(s.cts/at.timescale-o.aEdit)+shift;
+
+  const segments=[];
+  const muxer=new Mp4Muxer.Muxer({
+    target:new Mp4Muxer.StreamTarget({chunked:false,
+      onData:(data,position)=>segments.push({data,position})}),
+    video:{codec:'avc',width:choice.mode==='copy'?vt.video.width:o.outW,
+      height:choice.mode==='copy'?vt.video.height:o.outH,
+      rotation:choice.mode==='copy'?rotation:0},
+    audio:{codec:'aac',numberOfChannels:channels,sampleRate:rate},
+    fastStart:false,firstTimestampBehavior:'cross-track-offset'
+  });
+  // o primeiro chunk adicionado precisa ser o de menor DTS (base do
+  // cross-track-offset); segura a outra faixa até ele entrar
+  const firstIsVideo=vDts(vSamples[0])<=aPts(aSamples[0]);
+  let firstChunkIn=false; const heldChunks=[];
+  const addChunk=(isVideo,fn)=>{
+    if(!firstChunkIn&&isVideo!==firstIsVideo){ heldChunks.push(fn); return; }
+    fn();
+    if(!firstChunkIn){ firstChunkIn=true;
+      for(const held of heldChunks.splice(0)) held(); }
+  };
+
+  let codecError=null;
+  const onCodecError=e=>{ if(!codecError) codecError=e; };
+  const throwIfCodecError=()=>{ if(codecError) throw codecError; };
+
+  /* ----- áudio: decodificar -> PCM -> render offline -> AAC ----- */
+  const SEG_SEC=6, PREROLL_SEC=1.5;
+  const pcm={segs:[],decodedFrames:0,renderStart:0};
+  const audioState={decoder:null,encoder:null,configured:false,
+    emittedFrames:0,
+    padFrames:Math.max(0,Math.round((aFirstPts+audioShift)*rate)),
+    trimFrames:Math.max(0,Math.round(-(aFirstPts+audioShift)*rate)),
+    chunks:0,metaSent:false,primingFed:false};
+  const audioEncoder=new AudioEncoder({
+    output:(chunk,meta)=>{
+      const data=new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+      const dur=chunk.duration||Math.round(1024/rate*1e6);
+      if(chunk.timestamp+dur<=0) return; // priming do codificador
+      const ts=Math.max(0,chunk.timestamp);
+      const m=(!audioState.metaSent&&meta&&meta.decoderConfig)?meta:undefined;
+      audioState.metaSent=true; audioState.chunks++;
+      addChunk(false,()=>muxer.addAudioChunkRaw(data,'key',ts,dur,m));
+    },
+    error:onCodecError
+  });
+  audioEncoder.configure({codec:'mp4a.40.2',sampleRate:rate,
+    numberOfChannels:channels,bitrate:192000});
+  audioState.encoder=audioEncoder;
+
+  function feedEncoderPcm(chanData,frames){
+    // chanData: Float32Array por canal, já na linha do tempo de saída
+    let pos=0;
+    while(pos<frames){
+      const n=Math.min(4096,frames-pos);
+      const buf=new Float32Array(n*channels);
+      for(let ch=0;ch<channels;ch++)
+        buf.set(chanData[ch].subarray(pos,pos+n),ch*n);
+      const data=new AudioData({format:'f32-planar',sampleRate:rate,
+        numberOfFrames:n,numberOfChannels:channels,
+        timestamp:Math.round(audioState.emittedFrames/rate*1e6),data:buf});
+      audioState.emittedFrames+=n;
+      audioEncoder.encode(data);
+      data.close();
+      pos+=n;
+    }
+  }
+  function emitRendered(chanData,frames){
+    // aplica o deslocamento inicial (silêncio de espera ou corte do priming
+    // que veio na gravação) uma única vez, no começo
+    if(!audioState.primingFed){
+      audioState.primingFed=true;
+      // pré-rolo de silêncio com timestamp negativo: absorve o priming do
+      // codificador AAC para a voz não atrasar em relação à boca
+      const pre=4096, buf=new Float32Array(pre*channels);
+      const data=new AudioData({format:'f32-planar',sampleRate:rate,
+        numberOfFrames:pre,numberOfChannels:channels,
+        timestamp:-Math.round(pre/rate*1e6),data:buf});
+      audioEncoder.encode(data); data.close();
+      if(audioState.padFrames>0){
+        const pad=audioState.padFrames; audioState.padFrames=0;
+        feedEncoderPcm(Array.from({length:channels},
+          ()=>new Float32Array(pad)),pad);
+      }
+    }
+    let start=0;
+    if(audioState.trimFrames>0){
+      start=Math.min(frames,audioState.trimFrames);
+      audioState.trimFrames-=start;
+    }
+    if(start<frames)
+      feedEncoderPcm(chanData.map(c=>c.subarray(start)),frames-start);
+  }
+  function pcmExtract(startFrame,endFrame){
+    // canais [startFrame,endFrame) do PCM decodificado, zero fora do alcance
+    const frames=Math.max(0,endFrame-startFrame);
+    const out=Array.from({length:channels},()=>new Float32Array(frames));
+    for(const seg of pcm.segs){
+      const segEnd=seg.start+seg.frames;
+      const from=Math.max(startFrame,seg.start), to=Math.min(endFrame,segEnd);
+      if(to<=from) continue;
+      for(let ch=0;ch<channels;ch++)
+        out[ch].set(seg.data[ch].subarray(from-seg.start,to-seg.start),
+          from-startFrame);
+    }
+    return out;
+  }
+  async function renderAudioSegment(segStart,segEnd){
+    const preroll=Math.round(PREROLL_SEC*rate);
+    const from=segStart-preroll, frames=(segEnd-segStart)+preroll;
+    const chanData=pcmExtract(from,segEnd);
+    const off=new OfflineAudioContext(channels,frames,rate);
+    const buf=off.createBuffer(channels,frames,rate);
+    for(let ch=0;ch<channels;ch++) buf.copyToChannel(chanData[ch],ch);
+    const src=off.createBufferSource(); src.buffer=buf;
+    const v=chainValues(cfg);
+    src.connect(await buildOfflineChain(off,channels,{
+      finalGain:v.makeup*(cfg.volume/100),
+      normGain:cfg.normalize?loud.normGainLin:1,limiter:true}));
+    src.start();
+    const rendered=await off.startRendering();
+    const out=[];
+    for(let ch=0;ch<channels;ch++)
+      out.push(rendered.getChannelData(ch).subarray(preroll));
+    emitRendered(out,segEnd-segStart);
+    // descarta PCM já renderizado, mantendo o pré-rolo do próximo trecho
+    const keepFrom=segEnd-preroll;
+    pcm.segs=pcm.segs.filter(seg=>seg.start+seg.frames>keepFrom);
+    pcm.renderStart=segEnd;
+  }
+  async function renderReadyAudio(final){
+    const segFrames=Math.round(SEG_SEC*rate);
+    while(pcm.decodedFrames-pcm.renderStart>=segFrames||
+          (final&&pcm.decodedFrames>pcm.renderStart)){
+      checkFastCancel(); throwIfCodecError();
+      const segEnd=final?pcm.decodedFrames
+        :pcm.renderStart+segFrames;
+      await renderAudioSegment(pcm.renderStart,segEnd);
+      if(audioEncoder.encodeQueueSize>40) await yieldTask();
+    }
+  }
+  async function ensureAudioDecoder(firstSample){
+    if(audioState.configured) return;
+    audioState.configured=true;
+    let description=null;
+    const desc=firstSample.description;
+    if(desc&&desc.esds){
+      description=parseAscFromEsds(desc.esds.data);
+      if(!description){
+        const raw=await readDescBoxBytes(file,desc.esds,o.descOffsetCorrection);
+        if(raw) description=parseAscFromEsds(raw.subarray(4)); // pula version/flags
+      }
+    }
+    const decoder=new AudioDecoder({
+      output:data=>{
+        const frames=data.numberOfFrames;
+        const chanData=[];
+        for(let ch=0;ch<channels;ch++){
+          const arr=new Float32Array(frames);
+          try{ data.copyTo(arr,{planeIndex:ch,format:'f32-planar'}); }
+          catch(e){ onCodecError(e); }
+          chanData.push(arr);
+        }
+        pcm.segs.push({start:pcm.decodedFrames,frames,data:chanData});
+        pcm.decodedFrames+=frames;
+        data.close();
+      },
+      error:onCodecError
+    });
+    const config={codec:at.codec,sampleRate:rate,numberOfChannels:channels};
+    if(description&&description.length) config.description=description;
+    decoder.configure(config);
+    audioState.decoder=decoder;
+  }
+
+  /* ----- vídeo: cópia de pacotes ou reencode ----- */
+  const videoState={chunks:0,meta:null,decoder:null,encoder:null,
+    decodedFrames:0,canvas:null,ctx:null,firstTs:null};
+  async function ensureVideoMeta(firstSample){
+    if(videoState.meta) return videoState.meta;
+    const desc=firstSample.description;
+    let description=null;
+    if(desc&&desc.avcC){
+      description=await readDescBoxBytes(file,desc.avcC,o.descOffsetCorrection)
+        ||avcCFromDescription(desc);
+      if(desc.avcC.lengthSizeMinusOne!==3&&choice.mode==='copy')
+        throw new Error('NAL com tamanho não suportado para cópia');
+    }
+    videoState.meta={decoderConfig:{codec:vt.codec,
+      codedWidth:vt.video.width,codedHeight:vt.video.height,
+      ...(description?{description}:{}),
+      ...(colorSpaceFromDesc(desc)?{colorSpace:colorSpaceFromDesc(desc)}:{})}};
+    return videoState.meta;
+  }
+  async function ensureVideoCodecs(firstSample){
+    if(videoState.decoder) return;
+    const desc=firstSample.description;
+    let description=null;
+    const cfgBox=desc&&(desc.avcC||desc.hvcC||desc.vpcC||desc.av1C);
+    if(cfgBox) description=await readDescBoxBytes(file,cfgBox,
+      o.descOffsetCorrection);
+    if(!description&&desc&&desc.avcC) description=avcCFromDescription(desc);
+    const canvas=document.createElement('canvas');
+    canvas.width=o.outW; canvas.height=o.outH;
+    videoState.canvas=canvas;
+    videoState.ctx=canvas.getContext('2d');
+    const encoder=new VideoEncoder({
+      output:(chunk,meta)=>{
+        const data=new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+        videoState.chunks++;
+        addChunk(true,()=>muxer.addVideoChunkRaw(data,chunk.type,
+          chunk.timestamp,chunk.duration||Math.round(1e6/o.fps),
+          videoState.chunks===1?meta:undefined));
+      },
+      error:onCodecError
+    });
+    encoder.configure({codec:avcCodecString(o.outW,o.outH,o.fps),
+      width:o.outW,height:o.outH,bitrate:o.vbps,framerate:o.fps,
+      latencyMode:'realtime',avc:{format:'avc'}});
+    videoState.encoder=encoder;
+    const decoder=new VideoDecoder({
+      output:frame=>{
+        try{
+          const ctx=videoState.ctx;
+          ctx.save();
+          ctx.fillStyle='#000'; ctx.fillRect(0,0,o.outW,o.outH);
+          // desenha já girado e no tamanho de saída (mesmo teto da v5)
+          if(rotation===90){ ctx.translate(o.outW,0); ctx.rotate(Math.PI/2); }
+          else if(rotation===180){ ctx.translate(o.outW,o.outH); ctx.rotate(Math.PI); }
+          else if(rotation===270){ ctx.translate(0,o.outH); ctx.rotate(-Math.PI/2); }
+          const dw=(rotation===90||rotation===270)?o.outH:o.outW;
+          const dh=(rotation===90||rotation===270)?o.outW:o.outH;
+          ctx.drawImage(frame,0,0,dw,dh);
+          ctx.restore();
+          if(videoState.firstTs==null) videoState.firstTs=frame.timestamp;
+          const outFrame=new VideoFrame(canvas,
+            {timestamp:frame.timestamp-videoState.firstTs,
+             duration:frame.duration||undefined});
+          encoder.encode(outFrame,
+            {keyFrame:videoState.decodedFrames%(o.fps*2)===0});
+          outFrame.close();
+          videoState.decodedFrames++;
+        }catch(e){ onCodecError(e); }
+        frame.close();
+      },
+      error:onCodecError
+    });
+    const config={codec:vt.codec,codedWidth:vt.video.width,
+      codedHeight:vt.video.height};
+    if(description&&description.length) config.description=description;
+    decoder.configure(config);
+    videoState.decoder=decoder;
+  }
+
+  /* ----- laço principal: janelas de tempo, leitura em fatias ----- */
+  const totalSamples=vSamples.length+aSamples.length;
+  let vi=0,ai=0,processed=0,lastProgress=0;
+  const WINDOW_SEC=2;
+  try{
+    while(vi<vSamples.length||ai<aSamples.length){
+      checkFastCancel(); throwIfCodecError();
+      const winEnd=Math.min(
+        vi<vSamples.length?vDts(vSamples[vi]):Infinity,
+        ai<aSamples.length?aPts(aSamples[ai]):Infinity)+WINDOW_SEC;
+      const vBatch=[],aBatch=[];
+      while(vi<vSamples.length&&vDts(vSamples[vi])<winEnd) vBatch.push(vSamples[vi++]);
+      while(ai<aSamples.length&&aPts(aSamples[ai])<winEnd) aBatch.push(aSamples[ai++]);
+      // lê o trecho do arquivo uma vez só, se as amostras forem vizinhas
+      const batch=[...vBatch.map(s=>({s,isVideo:true})),
+                   ...aBatch.map(s=>({s,isVideo:false}))];
+      let span=null;
+      if(batch.length){
+        let lo=Infinity,hi=0;
+        for(const {s} of batch){ lo=Math.min(lo,s.offset);
+          hi=Math.max(hi,s.offset+s.size); }
+        if(hi-lo<=48*1048576)
+          span={lo,data:new Uint8Array(
+            await file.slice(lo,hi).arrayBuffer())};
+      }
+      const sampleData=async s=>{
+        if(span) return span.data.subarray(s.offset-span.lo,
+          s.offset-span.lo+s.size);
+        return new Uint8Array(
+          await file.slice(s.offset,s.offset+s.size).arrayBuffer());
+      };
+      if(aBatch.length){
+        await ensureAudioDecoder(aBatch[0]);
+        for(const s of aBatch){
+          const data=await sampleData(s);
+          audioState.decoder.decode(new EncodedAudioChunk({
+            type:'key',timestamp:Math.round(aPts(s)*1e6),
+            duration:Math.round(s.duration/at.timescale*1e6),data}));
+          if(audioState.decoder.decodeQueueSize>60) await yieldTask();
+        }
+      }
+      if(vBatch.length&&choice.mode==='copy'){
+        const meta=await ensureVideoMeta(vBatch[0]);
+        for(const s of vBatch){
+          const data=await sampleData(s);
+          videoState.chunks++;
+          const first=videoState.chunks===1;
+          addChunk(true,()=>muxer.addVideoChunkRaw(data,
+            s.is_sync?'key':'delta',vPtsUs(s),
+            Math.round(s.duration/vt.timescale*1e6),
+            first?meta:undefined,
+            Math.round((s.cts-s.dts)/vt.timescale*1e6)));
+        }
+      }else if(vBatch.length){
+        await ensureVideoCodecs(vBatch[0]);
+        for(const s of vBatch){
+          const data=await sampleData(s);
+          videoState.decoder.decode(new EncodedVideoChunk({
+            type:s.is_sync?'key':'delta',timestamp:vPtsUs(s),
+            duration:Math.round(s.duration/vt.timescale*1e6),data}));
+          while(videoState.decoder.decodeQueueSize>24||
+                videoState.encoder.encodeQueueSize>24){
+            checkFastCancel(); throwIfCodecError(); await yieldTask();
+          }
+        }
+      }
+      processed+=batch.length;
+      // espera o áudio decodificado alcançar a janela e renderiza trechos
+      if(aBatch.length){
+        const expectedEnd=aPts(aBatch[aBatch.length-1])+
+          aBatch[aBatch.length-1].duration/at.timescale;
+        const deadline=performance.now()+15000;
+        while(pcm.decodedFrames/rate+aFirstPts+shift<expectedEnd-0.05&&
+              performance.now()<deadline){
+          checkFastCancel(); throwIfCodecError(); await yieldTask();
+        }
+        await renderReadyAudio(false);
+      }
+      const p=Math.min(0.97,processed/totalSamples);
+      if(p>lastProgress){ lastProgress=p; setProgress(p); }
+      await yieldTask(); // respira sem depender de timer (página oculta)
+    }
+    // fecha as pontas: decodificadores, render final, codificadores, mux
+    if(audioState.decoder) await audioState.decoder.flush();
+    throwIfCodecError();
+    await renderReadyAudio(true);
+    await audioEncoder.flush();
+    if(videoState.decoder) await videoState.decoder.flush();
+    if(videoState.encoder) await videoState.encoder.flush();
+    throwIfCodecError(); checkFastCancel();
+    if(!firstChunkIn||!videoState.chunks||!audioState.chunks)
+      throw new Error('caminho rápido não produziu vídeo/áudio');
+    muxer.finalize();
+    setProgress(1);
+    const parts=assembleSegments(segments);
+    const blob=new Blob(parts,{type:'video/mp4'});
+    if(blob.size<1024) throw new Error('arquivo de saída vazio');
+    return {blob,durMs:o.duration*1000,
+      label:choice.mode==='copy'
+        ?'imagem copiada sem perda, voz tratada'
+        :'voz tratada no preset aplicado'};
+  }finally{
+    try{ audioEncoder.close(); }catch(e){}
+    try{ if(audioState.decoder) audioState.decoder.close(); }catch(e){}
+    try{ if(videoState.decoder) videoState.decoder.close(); }catch(e){}
+    try{ if(videoState.encoder) videoState.encoder.close(); }catch(e){}
+  }
+}
 
 /* ---------------- instalar como app (PWA) ---------------- */
 let installPrompt=null;
