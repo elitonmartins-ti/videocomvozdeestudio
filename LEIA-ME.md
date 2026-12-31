@@ -1,4 +1,4 @@
-# Vídeo com Voz de Estúdio v9
+# Vídeo com Voz de Estúdio v10
 
 Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem
 estourar) e salve o vídeo pronto para postar.
@@ -36,8 +36,10 @@ repositório público fica visível.
    intensidade, grave, clareza, suavizar aspereza, redução de ruído e volume.
    O **Volume final** é manual: o app não normaliza nem abaixa o volume
    sozinho. O preset **Estúdio aveludado** já vem nos ajustes testados
-   (70/75/55/65/45/100); tocar nele ou em **Restaurar padrão** volta a
-   esses números. O selo acima do botão de tratar mostra o que está
+   (70/75/55/65/45/100); tocar nele, em **Restaurar padrão** ou na
+   **lixeira** no topo da tela volta a esses números. O app **sempre abre
+   no preset Estúdio aveludado**: ajustes mexidos valem enquanto o app
+   está aberto, mas ao fechar e abrir ele volta ao preset padrão. O selo acima do botão de tratar mostra o que está
    aplicado: o nome do preset, ou **Personalizado** se algum slider foi
    mexido.
 4. **Tratar e salvar vídeo** — o app tenta primeiro o **caminho rápido**:
@@ -96,6 +98,6 @@ servidor. Sem login, sem conta, sem rastreamento.
 
 - `index.html` — o app inteiro (interface + lógica + cadeia de áudio).
 - `manifest.webmanifest` + `sw.js` — instalação como app e uso offline
-  (cache `videocomvozdeestudio-v9`).
+  (cache `videocomvozdeestudio-v10`).
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones do app.
 - `logo.svg` / `logo.png` — logotipo/símbolo (vetor e imagem).

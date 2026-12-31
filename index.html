@@ -35,6 +35,12 @@ header .spacer{flex:1}
   border:1px solid var(--line);border-radius:999px;padding:8px 13px;
   font-size:13px;font-weight:700}
 #installBtn svg{width:16px;height:16px;stroke:var(--cyan)}
+/* lixeira de restaurar, no topo direito como o clearBtn do RostoNoCanto */
+#trashBtn{width:42px;height:42px;flex:0 0 auto;border-radius:50%;
+  background:rgba(28,28,28,.78);border:1px solid rgba(255,255,255,.25);
+  display:flex;align-items:center;justify-content:center;color:#fff}
+#trashBtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- palco do vídeo (tela cheia de app, como o RostoNoCanto) ---------- */
 #stage{position:relative;flex:1;min-height:0;background:#000;overflow:hidden;
@@ -200,6 +206,9 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
     <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/></svg>
     Instalar app
   </button>
+  <button id="trashBtn" type="button" title="Restaurar configurações" aria-label="Restaurar configurações">
+    <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m2 0v14a2 2 0 01-2 2H8a2 2 0 01-2-2V6"/></svg>
+  </button>
 </header>
 
 <div id="stage">
@@ -318,7 +327,7 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
   <p><b>Dica da lapela:</b> grave com o <b>antirruído da lapela desligado</b> e deixe o app limpar. É o que dá o melhor resultado.</p>
   <p>O app melhora muito o que já foi gravado — tira estouro, chiado e fundo — mas não recupera o que o antirruído da lapela já apagou da voz. Por isso, da próxima gravação em diante: antirruído desligado, lapela mais baixa no peito (15–20 cm da boca) e tratamento aqui.</p>
   <p>Use o botão <b>Original × Tratado</b> para comparar ouvindo, sem reiniciar o vídeo. O slider <b>Intensidade</b> é a força do tratamento: suba se a voz ainda estiver suja, desça se ficar artificial.</p>
-  <p>O selo acima do botão de tratar mostra o que está aplicado: <b>Estúdio aveludado</b> (ou outro preset) quando os ajustes estão exatamente nos números dele, e <b>Personalizado</b> quando algum slider foi mexido. Para voltar aos números do preset, toque nele de novo. O <b>Volume final</b> é manual: o app não normaliza nem abaixa o volume sozinho.</p>
+  <p>O selo acima do botão de tratar mostra o que está aplicado: <b>Estúdio aveludado</b> (ou outro preset) quando os ajustes estão exatamente nos números dele, e <b>Personalizado</b> quando algum slider foi mexido. Para voltar aos números do preset, toque nele de novo ou na <b>lixeira</b> no topo da tela. O app <b>sempre abre no preset Estúdio aveludado</b>: ajustes mexidos valem enquanto o app está aberto, mas ao fechar e abrir ele volta ao preset padrão. O <b>Volume final</b> é manual: o app não normaliza nem abaixa o volume sozinho.</p>
   <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
   <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
   <p><b>Vídeo longo:</b> o app tenta primeiro o <b>caminho rápido</b>: copia a imagem do vídeo sem reencodar (qualidade idêntica, bit a bit) e trata só o áudio, fora do tempo real — costuma terminar bem antes da duração do vídeo, e você pode usar outros apps enquanto isso, sem janelinha. Ele avisa com notificação e vibração quando terminar. O que não pode é <b>fechar o app</b>: se fechar, o Android encerra o processo e o tratamento se perde; bloquear a tela por muito tempo também pode fazer o Android pausar ou encerrar o app. Se o arquivo não servir para o caminho rápido (formato/codec diferente), o app cai sozinho para o caminho tradicional em tempo real, com a <b>Janelinha flutuante</b> para usar outros apps — nesse caminho, fechar a janelinha ou bloquear a tela pausa o tratamento sem estragar o arquivo, e ele continua de onde parou ao voltar. Nos dois caminhos a qualidade é a mesma: nada é reduzido para acelerar.</p>
@@ -386,16 +395,13 @@ function presetApplied(c){
   return null;
 }
 // preset-aplicado-fim
+// abertura sempre no preset Estúdio aveludado (pedido dele na v10): ajustes
+// personalizados valem durante o uso, mas não vencem a abertura seguinte.
+// Por isso os sliders salvos de sessões anteriores NÃO são lidos aqui; a
+// chave antiga no aparelho é simplesmente ignorada, sem erro.
+// abertura-preset-inicio
 let cfg={...DEFAULTS};
-try{ // chave nova (v2, novo nome do app); migra a salva na v1, completando o
-  // slider novo com o padrão do preset que ele tinha escolhido
-  const saved=JSON.parse(localStorage.getItem('videocomvozdeestudio-cfg-v2')
-    ||localStorage.getItem('vozstudio-cfg-v1')||'null');
-  if(saved&&PRESETS[saved.preset]){
-    cfg={...DEFAULTS,...PRESETS[saved.preset],...saved};
-    delete cfg.normalize; // chave da normalização removida na v9: ignora sem erro
-  }
-}catch(e){}
+// abertura-preset-fim
 function saveCfg(){ try{ localStorage.setItem('videocomvozdeestudio-cfg-v2',JSON.stringify(cfg)); }catch(e){} }
 const SLIDERS=[['intensity','sIntensity','oIntensity','%'],['bass','sBass','oBass','%'],
   ['clarity','sClarity','oClarity','%'],['harsh','sHarsh','oHarsh','%'],
@@ -432,12 +438,17 @@ for(const [key,sid,oid,suf] of SLIDERS){
     $(oid).textContent=cfg[key]+suf; saveCfg(); applyAudioParams();
     updatePresetBadge(); });
 }
-$('restoreBtn').onclick=()=>{
-  if(exporting){ toast('Espere o tratamento terminar para restaurar.'); return; }
-  if(!confirm('Voltar preset e ajustes ao padrão de fábrica? O vídeo escolhido continua.')) return;
+// restaurar-config-inicio
+function restoreConfig(){
+  if(exporting){ toast('Espere o tratamento terminar para restaurar.'); return false; }
+  if(!confirm('Voltar preset e ajustes ao padrão de fábrica? O vídeo escolhido continua.')) return false;
   cfg={...DEFAULTS}; saveCfg(); syncUI(); applyAudioParams();
   toast('Ajustes restaurados');
-};
+  return true;
+}
+// restaurar-config-fim
+$('restoreBtn').onclick=restoreConfig;
+$('trashBtn').onclick=restoreConfig;
 
 /* ---------------- cadeia de áudio ----------------
    fonte (elemento de vídeo, criado uma única vez)

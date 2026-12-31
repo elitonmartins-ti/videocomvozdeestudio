@@ -22,7 +22,12 @@ próprio celular; nenhum vídeo é enviado para servidor.
    botão de tratar mostra o que está aplicado — o nome do preset quando
    os ajustes estão exatamente nos números dele, **Personalizado** quando
    algum slider foi mexido (tocar no preset de novo volta aos números).
-   As escolhas ficam salvas; **Restaurar padrão** volta à configuração de fábrica.
+   O app **sempre abre no preset Estúdio aveludado** (70/75/55/65/45/100):
+   ajustes personalizados valem durante o uso, mas não vencem a abertura
+   seguinte. A **lixeira** no topo da tela (como no RostoNoCanto) e o
+   botão **Restaurar padrão** da folha fazem a mesma coisa: com
+   confirmação, voltam preset e ajustes ao padrão, sem apagar o vídeo
+   escolhido; durante um tratamento, ficam bloqueados com aviso.
 5. **Tratar e salvar vídeo**: o app tenta primeiro o **caminho rápido**
    (v6): copia a imagem do vídeo sem reencodar — qualidade idêntica, bit a
    bit — e trata só o áudio, fora do tempo real, então costuma terminar
@@ -232,3 +237,18 @@ lerem o tempo certo.
   como ativo. Layout v7/v8, compartilhar v7, caminho rápido v6, fallback
   tradicional, foto dos ajustes e qualidade intactos.
   Cache `videocomvozdeestudio-v9`.
+
+- **v10** — dois ajustes pedidos por ele em 2026-12-31, depois de testar a
+  v9 e dizer que o tratamento aparentemente voltou a funcionar (ele
+  suspeita que o RostoNoCanto aberto ao mesmo tempo no celular
+  interferia — observação registrada, sem causa afirmada): (1) **ícone
+  de lixeira no topo direito**, como o `clearBtn` do RostoNoCanto, para
+  restaurar as configurações com confirmação — mesma função do botão
+  **Restaurar padrão** da folha, bloqueada com aviso durante um
+  tratamento e sem apagar o vídeo carregado; (2) o app **sempre abre
+  com o preset Estúdio aveludado aplicado** (70/75/55/65/45/100, selo
+  "Preset aplicado: Estúdio aveludado"): sliders personalizados valem
+  durante o uso, mas os ajustes salvos de sessões anteriores não são
+  mais lidos na abertura. Sem loudness (removida na v9), qualidade,
+  layout, compartilhar, caminho rápido e fallback intactos.
+  Cache `videocomvozdeestudio-v10`.
