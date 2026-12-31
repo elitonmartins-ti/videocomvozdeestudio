@@ -1,4 +1,4 @@
-# VozStudio
+# Vídeo com Voz de Estúdio
 
 Seu vídeo já editado, com voz de estúdio — limpeza de ruído, grave aveludado
 (bass boost), sem estourar e sem o som robotizado da lapela.
@@ -14,7 +14,9 @@ próprio celular; nenhum vídeo é enviado para servidor.
 2. **Escolher vídeo** — o vídeo já editado, do jeito que iria para o TikTok.
 3. Toque em play e alterne **Original × Tratado** para comparar sem reiniciar.
 4. Escolha o preset — **Estúdio aveludado** (padrão), **Limpeza forte**
-   (ruído/robotizado) ou **Natural leve** — e ajuste os sliders se quiser.
+   (ruído/robotizado), **Natural leve** ou **Recuperação suave** (vídeo
+   antigo gravado com antirruído, voz áspera/rouca) — e ajuste os sliders
+   se quiser, incluindo **Suavizar aspereza**.
    As escolhas ficam salvas; **Restaurar padrão** volta à configuração de fábrica.
 5. **Tratar e salvar vídeo**: o tratamento leva o tempo do vídeo (tempo real,
    no aparelho), com barra de progresso e botão cancelar. No fim,
@@ -22,7 +24,7 @@ próprio celular; nenhum vídeo é enviado para servidor.
 
 ## Dica da lapela
 
-Grave com o **antirruído da lapela desligado** e deixe o VozStudio limpar — é
+Grave com o **antirruído da lapela desligado** e deixe o app limpar — é
 o que dá o melhor resultado. O app melhora muito o que já foi gravado, mas não
 recupera o que o antirruído já apagou da voz.
 
@@ -30,9 +32,11 @@ recupera o que o antirruído já apagou da voz.
 
 Cadeia Web Audio, idêntica na prévia e na exportação: filtro passa-alta
 (75 Hz) → gate/expander suave + arredondamento de pico estourado + de-esser
-aproximado (AudioWorklet) → EQ (grave aveludado, corte da "lama" ~300 Hz,
-presença ~4 kHz, ar suave) → compressor → limitador firme (pico em −3 dB,
-headroom para a reencodificação do TikTok) → ganho final.
+aproximado + suavizar aspereza (EQ dinâmico na banda áspera ~2,5–5 kHz,
+AudioWorklet) → EQ (grave aveludado, corte da "lama" ~300 Hz, presença
+~4 kHz, ar suave) → compressor → ganho de compensação/volume → limitador
+firme como último da cadeia (teto em −4,5 dB, pico tratado com margem de
+≈−2 dBFS ou abaixo, sem estourar na reencodificação do TikTok).
 
 O preset **Estúdio aveludado** usa como referência de resultado o Adobe
 Podcast/Enhance Speech (voz limpa e presente), sem prometer equivalência: lá
@@ -51,3 +55,13 @@ lerem o tempo certo.
   vivo, três presets, cinco ajustes (intensidade, grave, clareza, redução de
   ruído, volume), medidor de nível, tratar e salvar com progresso/cancelar,
   compartilhar/baixar, PWA instalável e offline, escolhas salvas no aparelho.
+
+- **v2** — novo nome **Vídeo com Voz de Estúdio** (repositório
+  `videocomvozdeestudio`, endereço
+  https://elitonmartins-ti.github.io/videocomvozdeestudio/), cores no padrão
+  do RostoNoCanto (preto, salmão `#FE2C55`, ciano `#25F4EE`), tela do play
+  reorganizada (vídeo limpo e central, controles abaixo, sem informações ao
+  lado do vídeo), slider **Suavizar aspereza** + preset **Recuperação
+  suave** para vídeos antigos com voz rouca/áspera, e teto do áudio mais
+  conservador (limitador em −4,5 dB depois do ganho final; medidor só fica
+  vermelho raspando 0 dB). Configurações salvas da v1 são migradas.

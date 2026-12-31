@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#121016">
-<title>VozStudio — voz de estúdio no seu vídeo</title>
+<meta name="theme-color" content="#000000">
+<title>Vídeo com Voz de Estúdio</title>
 <meta name="description" content="Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem estourar) e salve o vídeo pronto. Tudo no próprio celular, sem enviar nada para servidor.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
 :root{
-  --bg:#121016; --panel:#1b1822; --panel2:#241f30; --line:#332c44;
-  --txt:#f4f1fa; --muted:#a79fc0; --amber:#ffb340; --violet:#8b6cff;
-  --amber-dim:#8a5a14; --ok:#3ddc97; --bad:#ff5c6c;
+  --bg:#000000; --panel:#111111; --panel2:#1d1d1f; --line:#2c2c2e;
+  --txt:#ffffff; --muted:#a1a1aa; --salmon:#FE2C55; --cyan:#25F4EE;
+  --ok:#25F4EE; --bad:#ff2d2d;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
@@ -26,38 +26,36 @@ header{display:flex;align-items:center;gap:10px;padding:10px 14px;
   padding-top:calc(10px + env(safe-area-inset-top))}
 header img{width:34px;height:34px;border-radius:9px}
 .wordmark{font-size:20px;font-weight:800;letter-spacing:.2px;line-height:1}
-.wordmark .voz{color:var(--amber)}
+.wordmark .voz{color:var(--salmon)}
+.wordmark{font-size:17px}
 .wordmark small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);
   letter-spacing:.14em;text-transform:uppercase;margin-top:3px}
 header .spacer{flex:1}
 #installBtn{display:none;align-items:center;gap:6px;background:var(--panel2);
   border:1px solid var(--line);border-radius:999px;padding:8px 13px;
   font-size:13px;font-weight:700}
-#installBtn svg{width:16px;height:16px;stroke:var(--amber)}
+#installBtn svg{width:16px;height:16px;stroke:var(--cyan)}
 
 /* ---------- palco do vídeo ---------- */
 #stage{position:relative;margin:2px 12px 0;border-radius:18px;overflow:hidden;
-  background:#000;border:1px solid var(--line);aspect-ratio:9/12;max-height:52dvh;
+  background:#000;border:1px solid var(--line);aspect-ratio:9/12;max-height:58dvh;
   display:flex;align-items:center;justify-content:center}
 #stage.hasVideo{aspect-ratio:auto}
-#vid{width:100%;height:100%;max-height:52dvh;object-fit:contain;background:#000;display:none}
+#vid{width:100%;height:100%;max-height:58dvh;object-fit:contain;background:#000;display:none}
 #stage.hasVideo #vid{display:block}
-#emptyState{text-align:left;padding:26px 24px;max-width:420px}
+#emptyState{text-align:center;padding:26px 24px;max-width:420px}
 #emptyState img{width:64px;height:64px;border-radius:16px;margin-bottom:14px}
 #emptyState h1{font-size:23px;margin:0 0 8px;line-height:1.2}
 #emptyState p{color:var(--muted);font-size:14.5px;line-height:1.5;margin:0 0 6px}
 #emptyState .priv{color:var(--ok);font-weight:600}
-#pickBtn{margin-top:16px;background:var(--amber);color:#241703;font-weight:800;
+#pickBtn{margin-top:16px;background:var(--salmon);color:#fff;font-weight:800;
   font-size:16px;border-radius:14px;padding:14px 20px;width:100%}
-#fileName{position:absolute;left:10px;right:10px;bottom:10px;display:none;
-  background:rgba(10,8,16,.72);border:1px solid rgba(255,255,255,.14);
-  border-radius:10px;padding:7px 10px;font-size:12px;color:#e8e2f5;
+#fileRow{display:none;align-items:center;gap:10px;padding:10px 14px 0}
+#fileRow.on{display:flex}
+#fileName{flex:1;font-size:12px;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#stage.hasVideo #fileName{display:block}
-#changeBtn{position:absolute;top:10px;right:10px;display:none;
-  background:rgba(10,8,16,.72);border:1px solid rgba(255,255,255,.18);
+#changeBtn{flex:0 0 auto;background:var(--panel2);border:1px solid var(--line);
   border-radius:999px;padding:8px 12px;font-size:12.5px;font-weight:700}
-#stage.hasVideo #changeBtn{display:block}
 
 /* ---------- transporte + A/B + medidor ---------- */
 #transport{display:none;align-items:center;gap:10px;padding:12px 14px 2px}
@@ -66,54 +64,53 @@ header .spacer{flex:1}
   background:var(--panel2);border:1px solid var(--line);
   display:flex;align-items:center;justify-content:center}
 #playBtn svg{width:20px;height:20px;fill:var(--txt)}
-#seek{flex:1;accent-color:var(--amber);height:28px}
+#seek{flex:1;accent-color:var(--salmon);height:28px}
 #timeLbl{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
 #abRow{display:none;align-items:center;gap:10px;padding:8px 14px 0}
 #abRow.on{display:flex}
 #abToggle{display:flex;background:var(--panel);border:1px solid var(--line);
   border-radius:999px;padding:3px;flex:0 0 auto}
 #abToggle button{border-radius:999px;padding:8px 16px;font-size:13.5px;font-weight:700;color:var(--muted)}
-#abToggle button.active{background:var(--amber);color:#241703}
-#abToggle button.active.wet{background:var(--violet);color:#fff}
+#abToggle button.active{background:#3a3a3c;color:#fff}
+#abToggle button.active.wet{background:var(--salmon);color:#fff}
 #meterWrap{flex:1}
 #meterLbl{font-size:10.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
 #meter{height:9px;border-radius:99px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
-#meterFill{height:100%;width:0%;border-radius:99px;
-  background:linear-gradient(90deg,var(--ok) 55%,var(--amber) 82%,var(--bad) 97%)}
+#meterFill{height:100%;width:0%;border-radius:99px;background:var(--cyan)}
 
 /* ---------- presets e ajustes ---------- */
 section{padding:14px 14px 0}
 .secTitle{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
   color:var(--muted);margin:0 0 9px}
-#presets{display:flex;gap:8px}
-.preset{flex:1;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;
+#presets{display:flex;flex-wrap:wrap;gap:8px}
+.preset{flex:1 1 42%;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;
   padding:11px 6px 9px;text-align:center}
 .preset b{display:block;font-size:13.5px;line-height:1.25}
 .preset span{display:block;font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3}
-.preset.active{border-color:var(--amber);background:#2a2113}
-.preset.active b{color:var(--amber)}
+.preset.active{border-color:var(--salmon);background:#261016}
+.preset.active b{color:var(--salmon)}
 #sliders{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 16px 12px}
-.sliderRow{padding:9px 0 3px;border-bottom:1px solid #262032}
+.sliderRow{padding:9px 0 3px;border-bottom:1px solid #232325}
 .sliderRow:last-child{border-bottom:none}
 .sliderRow .lab{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600}
-.sliderRow .lab output{color:var(--amber);font-variant-numeric:tabular-nums;font-weight:700}
+.sliderRow .lab output{color:var(--cyan);font-variant-numeric:tabular-nums;font-weight:700}
 .sliderRow .hint{font-size:11.5px;color:var(--muted);margin-top:1px}
-.sliderRow input{width:100%;accent-color:var(--amber);height:30px;margin:0}
+.sliderRow input{width:100%;accent-color:var(--salmon);height:30px;margin:0}
 #restoreBtn{margin-top:10px;font-size:13px;font-weight:700;color:var(--muted);
   border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:var(--panel)}
 
 /* ---------- ação principal / ajuda ---------- */
 #ctaWrap{padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
-#treatBtn{width:100%;background:var(--amber);color:#241703;font-weight:800;font-size:17px;
+#treatBtn{width:100%;background:var(--salmon);color:#fff;font-weight:800;font-size:17px;
   border-radius:16px;padding:16px}
 #ctaNote{font-size:12.5px;color:var(--muted);text-align:center;margin-top:9px;line-height:1.45}
 #help{margin:0 14px;background:var(--panel);border:1px solid var(--line);
-  border-radius:16px;padding:13px 16px;font-size:13px;line-height:1.55;color:#d9d3ea}
-#help b{color:var(--amber)}
+  border-radius:16px;padding:13px 16px;font-size:13px;line-height:1.55;color:#e4e4e7}
+#help b{color:var(--cyan)}
 #help p{margin:0 0 7px}#help p:last-child{margin-bottom:0}
 
 /* ---------- progresso / resultado / toast ---------- */
-.overlay{position:fixed;inset:0;background:rgba(8,6,13,.9);display:none;
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;
   flex-direction:column;align-items:center;justify-content:center;gap:14px;
   padding:24px;z-index:40;text-align:center}
 .overlay.on{display:flex}
@@ -121,7 +118,7 @@ section{padding:14px 14px 0}
 .overlay p{color:var(--muted);font-size:13.5px;line-height:1.5;margin:0;max-width:380px}
 #progBar{width:min(420px,88vw);height:12px;border-radius:99px;background:var(--panel2);
   border:1px solid var(--line);overflow:hidden}
-#progFill{height:100%;width:0%;background:linear-gradient(90deg,var(--violet),var(--amber));
+#progFill{height:100%;width:0%;background:var(--salmon);
   transition:width .25s linear}
 #progPct{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
 .ghostBtn{border:1.5px solid var(--line);border-radius:999px;padding:11px 20px;
@@ -129,11 +126,11 @@ section{padding:14px 14px 0}
 #resultVideo{max-width:min(420px,92vw);max-height:56dvh;border-radius:16px;background:#000;
   border:1px solid var(--line)}
 #resultBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-#shareBtn{background:var(--amber);color:#241703;font-weight:800;border-radius:999px;padding:13px 22px;font-size:15px}
+#shareBtn{background:var(--salmon);color:#fff;font-weight:800;border-radius:999px;padding:13px 22px;font-size:15px}
 #downloadBtn{background:var(--panel2);border:1.5px solid var(--line);font-weight:800;
   border-radius:999px;padding:13px 22px;font-size:15px}
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));
-  transform:translateX(-50%) translateY(20px);background:#2c2540;color:var(--txt);
+  transform:translateX(-50%) translateY(20px);background:#1d1d1f;color:var(--txt);
   border:1px solid var(--line);border-radius:12px;padding:11px 16px;font-size:13.5px;
   opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
@@ -143,7 +140,7 @@ section{padding:14px 14px 0}
 
 <header>
   <img src="logo.svg" alt="">
-  <div class="wordmark"><span class="voz">Voz</span>Studio<small>voz de estúdio</small></div>
+  <div class="wordmark">Vídeo com <span class="voz">Voz de Estúdio</span><small>tratamento de voz</small></div>
   <div class="spacer"></div>
   <button id="installBtn" type="button">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/></svg>
@@ -156,12 +153,15 @@ section{padding:14px 14px 0}
   <div id="emptyState">
     <img src="logo.svg" alt="">
     <h1>Seu vídeo editado, com voz de estúdio.</h1>
-    <p>Escolha o vídeo pronto: o VozStudio limpa o ruído, tira o estourado e o robotizado, dá aquele grave aveludado e devolve o vídeo tratado.</p>
+    <p>Escolha o vídeo pronto: o app limpa o ruído, tira o estourado e o robotizado, dá aquele grave aveludado e devolve o vídeo tratado.</p>
     <p class="priv">Tudo roda no seu celular. Nenhum vídeo é enviado para servidor.</p>
     <button id="pickBtn" type="button">Escolher vídeo</button>
   </div>
-  <button id="changeBtn" type="button">Trocar vídeo</button>
+</div>
+
+<div id="fileRow">
   <div id="fileName"></div>
+  <button id="changeBtn" type="button">Trocar vídeo</button>
 </div>
 <input id="fileInput" type="file" accept="video/*" hidden>
 
@@ -188,6 +188,7 @@ section{padding:14px 14px 0}
     <button class="preset" type="button" data-preset="estudio"><b>Estúdio aveludado</b><span>grave presente, voz limpa</span></button>
     <button class="preset" type="button" data-preset="limpeza"><b>Limpeza forte</b><span>ruído e robotizado</span></button>
     <button class="preset" type="button" data-preset="natural"><b>Natural leve</b><span>só um polimento</span></button>
+    <button class="preset" type="button" data-preset="recuperacao"><b>Recuperação suave</b><span>vídeo antigo, voz áspera</span></button>
   </div>
 </section>
 
@@ -210,6 +211,11 @@ section{padding:14px 14px 0}
       <input id="sClarity" type="range" min="0" max="100" step="1">
     </div>
     <div class="sliderRow">
+      <div class="lab"><label for="sHarsh">Suavizar aspereza</label><output id="oHarsh"></output></div>
+      <div class="hint">Tira o rouco/áspero da voz quando ela grita. Bom para vídeo antigo de lapela.</div>
+      <input id="sHarsh" type="range" min="0" max="100" step="1">
+    </div>
+    <div class="sliderRow">
       <div class="lab"><label for="sNoise">Redução de ruído</label><output id="oNoise"></output></div>
       <div class="hint">Fecha o fundo entre as frases. Forte demais pode cortar sílaba fraca.</div>
       <input id="sNoise" type="range" min="0" max="100" step="1">
@@ -229,10 +235,11 @@ section{padding:14px 14px 0}
 </div>
 
 <div id="help">
-  <p><b>Dica da lapela:</b> grave com o <b>antirruído da lapela desligado</b> e deixe o VozStudio limpar. É o que dá o melhor resultado.</p>
+  <p><b>Dica da lapela:</b> grave com o <b>antirruído da lapela desligado</b> e deixe o app limpar. É o que dá o melhor resultado.</p>
   <p>O app melhora muito o que já foi gravado — tira estouro, chiado e fundo — mas não recupera o que o antirruído da lapela já apagou da voz. Por isso, da próxima gravação em diante: antirruído desligado, lapela mais baixa no peito (15–20 cm da boca) e tratamento aqui.</p>
   <p>Use o botão <b>Original × Tratado</b> para comparar ouvindo, sem reiniciar o vídeo. O slider <b>Intensidade</b> é a força do tratamento: suba se a voz ainda estiver suja, desça se ficar artificial.</p>
-  <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas o VozStudio processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
+  <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
+  <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
 </div>
 <div style="height:26px"></div>
 
@@ -269,17 +276,26 @@ function fmtTime(s){ if(!isFinite(s)||s<0)s=0; s=Math.round(s);
 
 /* ---------------- configurações / presets ---------------- */
 const PRESETS={
-  estudio:{intensity:70,bass:60,clarity:55,noise:45,volume:100},
-  limpeza:{intensity:90,bass:45,clarity:65,noise:85,volume:100},
-  natural:{intensity:35,bass:35,clarity:40,noise:25,volume:100}
+  estudio:{intensity:70,bass:60,clarity:55,harsh:45,noise:45,volume:100},
+  limpeza:{intensity:90,bass:45,clarity:65,harsh:55,noise:85,volume:100},
+  natural:{intensity:35,bass:35,clarity:40,harsh:25,noise:25,volume:100},
+  // vídeo antigo gravado com antirruído da lapela: menos presença (que realça
+  // o áspero), suavizar aspereza alto, grave aveludado mantido, ruído moderado
+  recuperacao:{intensity:65,bass:65,clarity:30,harsh:80,noise:55,volume:100}
 };
 const DEFAULTS={preset:'estudio',...PRESETS.estudio};
 let cfg={...DEFAULTS};
-try{ const saved=JSON.parse(localStorage.getItem('vozstudio-cfg-v1')||'null');
-  if(saved&&PRESETS[saved.preset]) cfg={...DEFAULTS,...saved}; }catch(e){}
-function saveCfg(){ try{ localStorage.setItem('vozstudio-cfg-v1',JSON.stringify(cfg)); }catch(e){} }
+try{ // chave nova (v2, novo nome do app); migra a salva na v1, completando o
+  // slider novo com o padrão do preset que ele tinha escolhido
+  const saved=JSON.parse(localStorage.getItem('videocomvozdeestudio-cfg-v2')
+    ||localStorage.getItem('vozstudio-cfg-v1')||'null');
+  if(saved&&PRESETS[saved.preset])
+    cfg={...DEFAULTS,...PRESETS[saved.preset],...saved};
+}catch(e){}
+function saveCfg(){ try{ localStorage.setItem('videocomvozdeestudio-cfg-v2',JSON.stringify(cfg)); }catch(e){} }
 const SLIDERS=[['intensity','sIntensity','oIntensity','%'],['bass','sBass','oBass','%'],
-  ['clarity','sClarity','oClarity','%'],['noise','sNoise','oNoise','%'],
+  ['clarity','sClarity','oClarity','%'],['harsh','sHarsh','oHarsh','%'],
+  ['noise','sNoise','oNoise','%'],
   ['volume','sVolume','oVolume','%']];
 function syncUI(){
   document.querySelectorAll('.preset').forEach(b=>
@@ -307,9 +323,9 @@ $('restoreBtn').onclick=()=>{
           highpass 75 Hz                        │
           → worklet: gate/expander suave,       │
             arredonda pico estourado (soft-clip)│
-            e de-esser aproximado               │
+            de-esser e suavizar aspereza        │
           → EQ grave/média/presença/ar          │
-          → compressor → limiter → ganho final  │
+          → compressor → ganho final → limiter  │
                                                 ▼
                               barramento → medidor → alto-falante (prévia)
                                           └→ MediaStreamDestination (exportação)
@@ -325,26 +341,38 @@ class VozGate extends AudioWorkletProcessor{
     {name:'threshold',defaultValue:-42,minValue:-70,maxValue:-12},
     {name:'floor',defaultValue:0.12,minValue:0.01,maxValue:1},
     {name:'softClip',defaultValue:0.5,minValue:0,maxValue:1},
-    {name:'deess',defaultValue:0.4,minValue:0,maxValue:1}]; }
-  constructor(){ super(); this.envPow=0; this.gain=1; this.hpState=[0,0]; this.hfEnv=0; this.px0=0; this.px1=0; }
+    {name:'deess',defaultValue:0.4,minValue:0,maxValue:1},
+    {name:'harsh',defaultValue:0.45,minValue:0,maxValue:1}]; }
+  constructor(){ super(); this.envPow=0; this.gain=1; this.hpState=[0,0]; this.hfEnv=0; this.px0=0; this.px1=0;
+    this.band=[0,0]; this.bandEnv=0; this.harshCut=0;
+    this.bx1=[0,0]; this.bx2=[0,0]; this.by1=[0,0]; this.by2=[0,0];
+    // bandpass RBJ centrado em 3,5 kHz (Q 0,7): isola a banda áspera 2,5–5 kHz
+    const w=2*Math.PI*3500/sampleRate, alpha=Math.sin(w)/(2*0.7), cw=Math.cos(w);
+    const a0=1+alpha;
+    this.bb0=alpha/a0; this.bb2=-alpha/a0; this.ba1=-2*cw/a0; this.ba2=(1-alpha)/a0; }
   process(inputs,outputs,params){
     const inp=inputs[0], out=outputs[0];
     if(!inp||!inp.length) return true;
     const thr=Math.pow(10,params.threshold[0]/20), floor=params.floor[0];
-    const soft=params.softClip[0], deess=params.deess[0];
+    const soft=params.softClip[0], deess=params.deess[0], harsh=params.harsh[0];
     const atk=Math.exp(-1/(0.004*sampleRate)), rel=Math.exp(-1/(0.16*sampleRate));
     const gAtk=Math.exp(-1/(0.006*sampleRate)), gRel=Math.exp(-1/(0.09*sampleRate));
     const hpA=Math.exp(-2*Math.PI*5500/sampleRate);
     const frames=inp[0].length;
     for(let i=0;i<frames;i++){
-      let peak=0, hfPeak=0;
+      let peak=0, hfPeak=0, bandPeak=0;
       for(let ch=0;ch<inp.length;ch++){
         const x=inp[ch][i];
         // componente aguda (acima de ~5,5 kHz) para o de-esser
         this.hpState[ch]=hpA*(this.hpState[ch]+x-(this['px'+ch]||0));
         this['px'+ch]=x;
+        const by=this.bb0*x+this.bb2*this.bx2[ch]-this.ba1*this.by1[ch]-this.ba2*this.by2[ch];
+        this.bx2[ch]=this.bx1[ch]; this.bx1[ch]=x;
+        this.by2[ch]=this.by1[ch]; this.by1[ch]=by;
+        this.band[ch]=by;
         peak=Math.max(peak,Math.abs(x));
         hfPeak=Math.max(hfPeak,Math.abs(this.hpState[ch]));
+        bandPeak=Math.max(bandPeak,Math.abs(this.band[ch]));
       }
       // envelope RMS da voz + ganho do gate/expander (suave, sem cortar sílaba)
       const pow=peak*peak;
@@ -361,9 +389,19 @@ class VozGate extends AudioWorkletProcessor{
                                    : rel*this.hfEnv+(1-rel)*hfPeak;
       const sibil=env>0.01? Math.min(1,Math.max(0,(this.hfEnv/env-0.35)/0.65)) : 0;
       const hfCut=deess*0.75*sibil;
+      // suavizar aspereza: quando a banda 2,5–5 kHz domina a voz (rouco/
+      // áspero de antirruído e estouro), subtrai parte dela — EQ dinâmico.
+      // Coeficiente suavizado para não distorcer nem "piscar".
+      this.bandEnv=bandPeak>this.bandEnv? atk*this.bandEnv+(1-atk)*bandPeak
+                                         : rel*this.bandEnv+(1-rel)*bandPeak;
+      const harshRatio=env>0.01? Math.min(1,Math.max(0,(this.bandEnv/env-0.3)/0.7)) : 0;
+      const harshTarget=harsh*0.85*harshRatio;
+      this.harshCut=harshTarget>this.harshCut
+        ? gAtk*this.harshCut+(1-gAtk)*harshTarget
+        : gRel*this.harshCut+(1-gRel)*harshTarget;
       for(let ch=0;ch<out.length;ch++){
         const x=inp[Math.min(ch,inp.length-1)][i];
-        let y=(x-hfCut*this.hpState[ch])*this.gain;
+        let y=(x-hfCut*this.hpState[ch]-this.harshCut*this.band[ch])*this.gain;
         // arredonda só o pico estourado (declip suave), sem amplificar o
         // sinal baixo: abaixo de 0,7 é linear; acima, curva até ~0,95
         if(soft>0){ const a=Math.abs(y);
@@ -392,7 +430,9 @@ async function initAudio(){
   eq.air=ac.createBiquadFilter(); eq.air.type='highshelf'; eq.air.frequency.value=10000;
   comp=ac.createDynamicsCompressor();
   limiter=ac.createDynamicsCompressor();
-  limiter.threshold.value=-3; limiter.knee.value=4; limiter.ratio.value=16;
+  // teto conservador: pico tratado com margem (≈-2 dBFS ou abaixo), sem
+  // bater no vermelho do medidor nem estourar na reencodificação do TikTok
+  limiter.threshold.value=-4.5; limiter.knee.value=2; limiter.ratio.value=20;
   limiter.attack.value=0.001; limiter.release.value=0.25;
   finalGain=ac.createGain();
 
@@ -410,8 +450,10 @@ async function initAudio(){
   srcNode.connect(dryGain); dryGain.connect(bus);
   srcNode.connect(wetIn); wetIn.connect(hp);
   gateOut.connect(eq.bass); eq.bass.connect(eq.mud); eq.mud.connect(eq.presence);
-  eq.presence.connect(eq.air); eq.air.connect(comp); comp.connect(limiter);
-  limiter.connect(finalGain); finalGain.connect(wetGain); wetGain.connect(bus);
+  eq.presence.connect(eq.air); eq.air.connect(comp); comp.connect(finalGain);
+  // ganho de compensação/volume ANTES do limiter: o limiter é o último da
+  // cadeia e segura o teto de verdade (depois dele, nada empurra o pico)
+  finalGain.connect(limiter); limiter.connect(wetGain); wetGain.connect(bus);
   bus.connect(analyser); bus.connect(monitorGain); monitorGain.connect(ac.destination);
   bus.connect(streamDest);
   applyAudioParams(); setAB(treated,true); startMeter();
@@ -428,15 +470,16 @@ function applyAudioParams(){
   set(comp.threshold, -10-14*k);                         // -10..-24 dB
   set(comp.ratio, 1.5+2.5*k);                            // até 4:1
   comp.knee.value=18; comp.attack.value=0.004; comp.release.value=0.18;
-  // ganho de compensação do compressor + volume do usuário, com o limiter
-  // segurando o pico em -3 dB (headroom para a reencodificação do TikTok)
-  set(finalGain.gain, (1+0.55*k)*(cfg.volume/100));
+  // ganho de compensação do compressor + volume do usuário, entrando no
+  // limiter (teto -4,5 dB): volume percebido mantido, pico com margem
+  set(finalGain.gain, (1+0.5*k)*(cfg.volume/100));
   if(gateNode){
     const n=cfg.noise/100;
     set(gateNode.parameters.get('threshold'), -50+24*n*(0.7+0.3*k)); // mais ruído = gate mais alto
     set(gateNode.parameters.get('floor'), Math.max(0.02,0.45-0.43*n));
     set(gateNode.parameters.get('softClip'), 0.25+0.65*k);
     set(gateNode.parameters.get('deess'), 0.2+0.6*(cfg.clarity/100)*k);
+    set(gateNode.parameters.get('harsh'), (cfg.harsh/100)*(0.5+0.5*k));
   }
 }
 
@@ -465,6 +508,8 @@ function startMeter(){
     let peak=0; for(let i=0;i<data.length;i++) peak=Math.max(peak,Math.abs(data[i]));
     const db=peak>0?20*Math.log10(peak):-60;
     fill.style.width=Math.max(0,Math.min(100,(db+50)/50*100))+'%';
+    // ciano no normal, salmão perto do teto, vermelho só raspando 0 dB
+    fill.style.background=db>-1.5?'var(--bad)':db>-6?'var(--salmon)':'var(--cyan)';
   })();
 }
 
@@ -490,6 +535,7 @@ vid.addEventListener('loadedmetadata',async()=>{
   hasVideo=true;
   $('stage').classList.add('hasVideo');
   $('transport').classList.add('on'); $('abRow').classList.add('on');
+  $('fileRow').classList.add('on');
   $('treatBtn').disabled=false;
   $('ctaNote').textContent='O tratamento leva o tempo do vídeo ('+fmtTime(vid.duration)+
     ') — deixe o app aberto na tela. Nada sai do celular.';
@@ -627,7 +673,7 @@ async function onExportStop(){
   if(resultUrl) URL.revokeObjectURL(resultUrl);
   resultUrl=URL.createObjectURL(resultBlob);
   const base=videoName.replace(/\.[^.]+$/,'')||'video';
-  resultName=base+'-vozstudio.'+ext;
+  resultName=base+'-voz-de-estudio.'+ext;
   resultFile=new File([resultBlob],resultName,{type});
   $('resultVideo').src=resultUrl;
   $('resultInfo').textContent=resultName+' • '+(resultBlob.size/1048576).toFixed(1)+
@@ -638,8 +684,8 @@ $('shareBtn').onclick=()=>{
   if(!resultFile) return;
   // chamada direta no clique, com o arquivo já pronto (exigência do Android)
   if(navigator.canShare&&navigator.canShare({files:[resultFile]})){
-    navigator.share({files:[resultFile],title:'VozStudio',
-      text:'Vídeo com a voz tratada no VozStudio'})
+    navigator.share({files:[resultFile],title:'Vídeo com Voz de Estúdio',
+      text:'Vídeo com a voz tratada no Vídeo com Voz de Estúdio'})
       .catch(e=>{ if(e.name!=='AbortError')
         toast('Não abriu o compartilhamento ('+e.name+'). Use o botão Baixar.'); });
   }else{

@@ -1,4 +1,4 @@
-# VozStudio v1 — voz de estúdio no seu vídeo
+# Vídeo com Voz de Estúdio v2
 
 Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem
 estourar) e salve o vídeo pronto para postar.
@@ -11,9 +11,10 @@ instalar como PWA; depois de instalado, abre da tela inicial como qualquer
 app e funciona até offline.
 
 Caminho combinado (igual ao RostoNoCanto): **GitHub Pages** — repositório
-público `vozstudio` na conta `elitonmartins-ti`, arquivos desta pasta na
-branch `main`, Settings → Pages → Deploy from a branch → `main` → `/(root)`.
-O endereço fica `https://elitonmartins-ti.github.io/vozstudio/`.
+público `videocomvozdeestudio` na conta `elitonmartins-ti`, arquivos desta
+pasta na branch `main`, Settings → Pages → Deploy from a branch → `main` →
+`/(root)`. O endereço fica
+`https://elitonmartins-ti.github.io/videocomvozdeestudio/`.
 
 Depois de abrir o endereço no Chrome do celular: toque em **Instalar app** no
 topo (ou menu ⋮ → Instalar app). Ele ganha ícone na tela inicial e abre em
@@ -27,8 +28,9 @@ repositório público fica visível.
 
 1. **Escolher vídeo** já editado.
 2. Play e compare **Original × Tratado** (alterna na hora, sem reiniciar).
-3. Preset: **Estúdio aveludado** (padrão), **Limpeza forte** ou **Natural
-   leve**; ajuste intensidade, grave, clareza, redução de ruído e volume.
+3. Preset: **Estúdio aveludado** (padrão), **Limpeza forte**, **Natural
+   leve** ou **Recuperação suave** (vídeo antigo, voz áspera); ajuste
+   intensidade, grave, clareza, suavizar aspereza, redução de ruído e volume.
 4. **Tratar e salvar vídeo** — leva o tempo do vídeo, em tempo real, com a
    tela mantida acordada. Deixe o app aberto na tela até terminar.
 5. **Compartilhar** (direto para o TikTok) ou **Baixar** para Downloads.
@@ -42,7 +44,7 @@ servidor. Sem login, sem conta, sem rastreamento.
 ## Limites honestos
 
 - **Antirruído da lapela**: grave com ele **desligado** e deixe o app limpar.
-  O VozStudio melhora muito o já gravado, mas não recupera o que o antirruído
+  O app melhora muito o já gravado, mas não recupera o que o antirruído
   já apagou da voz.
 - **Tempo real**: tratar um vídeo de 4 minutos leva ~4 minutos, com o app
   aberto na tela.
@@ -56,6 +58,6 @@ servidor. Sem login, sem conta, sem rastreamento.
 
 - `index.html` — o app inteiro (interface + lógica + cadeia de áudio).
 - `manifest.webmanifest` + `sw.js` — instalação como app e uso offline
-  (cache `vozstudio-v1`).
+  (cache `videocomvozdeestudio-v2`).
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones do app.
 - `logo.svg` / `logo.png` — logotipo/símbolo (vetor e imagem).
