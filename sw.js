@@ -1,5 +1,5 @@
 // Vídeo com Voz de Estúdio — cache do app para abrir offline depois de instalado.
-const CACHE = 'videocomvozdeestudio-v12';
+const CACHE = 'videocomvozdeestudio-v13';
 // cache separado e permanente das bibliotecas do caminho rápido: antes
 // elas ficavam no cache da versão e eram apagadas a cada atualização do
 // app, então o primeiro tratamento depois de atualizar baixava tudo de

@@ -297,3 +297,25 @@ lerem o tempo certo.
   leitura de amostras sem espera por amostra, módulo do worklet
   reaproveitado). Qualidade, sem loudness, layout e fallback intactos.
   Cache `videocomvozdeestudio-v12`.
+
+- **v13** — relato dele na v12: o vídeo gravado com o RostoNoCanto caiu
+  no caminho tradicional ("codec de vídeo não suportado") e, tocando em
+  Janelinha flutuante, a exportação pausava ao navegar em outros apps.
+  Diagnóstico: o RostoNoCanto grava **MP4 fragmentado H.264+AAC**
+  (MediaRecorder do Chrome Android; conferido em arquivo real dele), e o
+  probe só lia ftyp+moov, sem montar a tabela de amostras dos
+  fragmentos. Correções: o probe detecta `moof` e alimenta o arquivo
+  inteiro em fatias ao mp4box (descartando os dados do mdat), montando a
+  tabela dos fragmentos — fragmentado entra no caminho rápido copiando
+  bit a bit. HEVC/VP9/AV1 com descrição no arquivo também copiam sem
+  reencodar (muxer escreve hvc1/vp09/av01; VP9 com colorSpace), NAL com
+  prefixo menor que 4 bytes é convertido em vez de desistir, e o motivo
+  da queda nomeia o codec (ex.: "HEVC/H.265 (hvc1…)"). Janelinha: a
+  faixa de vídeo do caminho tradicional agora vem direto do elemento
+  (`captureStream`), sem desenho em canvas — com a página oculta em PiP
+  o desenho congelava (rVFC para) e o vigia pausava limpo; o vigia agora
+  decide pelo avanço do tempo do vídeo (e áudio suspenso sem voltar),
+  nunca por frame desenhado, e o PiP é pedido com o vídeo em exportação
+  tocando. No caminho rápido a janelinha continua desnecessária.
+  Qualidade, sem loudness, preset padrão, lixeira e layout intactos.
+  Cache `videocomvozdeestudio-v13`.

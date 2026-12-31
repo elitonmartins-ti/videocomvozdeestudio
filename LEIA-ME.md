@@ -1,4 +1,4 @@
-# Vídeo com Voz de Estúdio v12
+# Vídeo com Voz de Estúdio v13
 
 Escolha o vídeo já editado, trate a voz (limpeza, grave aveludado, sem
 estourar) e salve o vídeo pronto para postar.
@@ -49,7 +49,8 @@ repositório público fica visível.
    avisa com notificação e vibração quando terminar. Não feche o app e
    evite bloquear a tela por muito tempo. Se o arquivo não servir para o
    caminho rápido, o app trata do jeito tradicional, em tempo real, com
-   a **Janelinha flutuante** para usar outros apps.
+   a **Janelinha flutuante** do vídeo em exportação para usar outros
+   apps. Vídeo gravado no RostoNoCanto entra no caminho rápido.
 5. **Compartilhar** (direto para o TikTok) ou **Baixar** para Downloads.
    Atenção: o Chrome só compartilha arquivo de até **50 MB** direto do app
    (limite do navegador). Vídeo tratado maior que isso, o app avisa na tela
@@ -69,7 +70,7 @@ servidor. Sem login, sem conta, sem rastreamento.
   O app melhora muito o já gravado, mas não recupera o que o antirruído
   já apagou da voz.
 - **Tempo de tratamento**: no **caminho rápido** (o normal para MP4
-  H.264), a imagem é copiada sem perda e só o áudio é tratado, fora do
+  H.264/HEVC/VP9/AV1, inclusive o fragmentado do RostoNoCanto), a imagem é copiada sem perda e só o áudio é tratado, fora do
   tempo real — tende a terminar bem antes da duração do vídeo, sem
   promessa de número, e dá para usar outros apps enquanto isso. O que
   não pode: **fechar o app** (o Android encerra o processo e o
@@ -99,6 +100,6 @@ servidor. Sem login, sem conta, sem rastreamento.
 
 - `index.html` — o app inteiro (interface + lógica + cadeia de áudio).
 - `manifest.webmanifest` + `sw.js` — instalação como app e uso offline
-  (cache `videocomvozdeestudio-v12`).
+  (cache `videocomvozdeestudio-v13`).
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones do app.
 - `logo.svg` / `logo.png` — logotipo/símbolo (vetor e imagem).

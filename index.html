@@ -330,7 +330,7 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
   <p>O selo acima do botão de tratar mostra o que está aplicado: <b>Estúdio aveludado</b> (ou outro preset) quando os ajustes estão exatamente nos números dele, e <b>Personalizado</b> quando algum slider foi mexido. Para voltar aos números do preset sem apagar o vídeo, toque nele de novo ou em <b>Restaurar ajustes</b> aqui na folha. A <b>lixeira</b> no topo da tela <b>limpa tudo</b>: remove o vídeo carregado e volta os ajustes ao padrão (ela pergunta antes). O app <b>sempre abre no preset Estúdio aveludado</b>: ajustes mexidos valem enquanto o app está aberto, mas ao fechar e abrir ele volta ao preset padrão. O <b>Volume final</b> é manual: o app não normaliza nem abaixa o volume sozinho.</p>
   <p>Vídeo antigo, gravado com antirruído e a voz meio rouca? Teste o preset <b>Recuperação suave</b> ou suba o slider <b>Suavizar aspereza</b>.</p>
   <p>O preset <b>Estúdio aveludado</b> mira o resultado de ferramentas tipo Adobe Podcast (voz limpa e presente), mas este app processa <b>local, no seu celular</b>, sem subir o áudio para IA em servidor — então não é a mesma coisa, é o melhor que dá para fazer sem sair do aparelho e sem separar o áudio do vídeo.</p>
-  <p><b>Vídeo longo:</b> o app tenta primeiro o <b>caminho rápido</b>: copia a imagem do vídeo sem reencodar (qualidade idêntica, bit a bit) e trata só o áudio, fora do tempo real — costuma terminar bem antes da duração do vídeo, e você pode usar outros apps enquanto isso, sem janelinha. Ele avisa com notificação e vibração quando terminar. O que não pode é <b>fechar o app</b>: se fechar, o Android encerra o processo e o tratamento se perde; bloquear a tela por muito tempo também pode fazer o Android pausar ou encerrar o app. A tela de progresso sempre diz qual caminho está rodando. Se o arquivo não servir para o caminho rápido (formato/codec diferente, por exemplo vídeo fragmentado de gravação de tela), o app cai sozinho para o caminho tradicional em tempo real e mostra o motivo na tela, com a <b>Janelinha flutuante</b> para usar outros apps — nesse caminho, fechar a janelinha ou bloquear a tela pausa o tratamento sem estragar o arquivo, e ele continua de onde parou ao voltar. Nos dois caminhos a qualidade é a mesma: nada é reduzido para acelerar.</p>
+  <p><b>Vídeo longo:</b> o app tenta primeiro o <b>caminho rápido</b>: copia a imagem do vídeo sem reencodar (qualidade idêntica, bit a bit) e trata só o áudio, fora do tempo real — costuma terminar bem antes da duração do vídeo, e você pode usar outros apps enquanto isso, sem janelinha. Ele avisa com notificação e vibração quando terminar. O que não pode é <b>fechar o app</b>: se fechar, o Android encerra o processo e o tratamento se perde; bloquear a tela por muito tempo também pode fazer o Android pausar ou encerrar o app. A tela de progresso sempre diz qual caminho está rodando. Vídeo gravado no RostoNoCanto (MP4 fragmentado) também entra no caminho rápido. Se o arquivo não servir para ele (formato/codec diferente), o app cai sozinho para o caminho tradicional em tempo real e mostra o motivo na tela, com a <b>Janelinha flutuante</b> do vídeo em exportação para usar outros apps — nesse caminho, fechar a janelinha ou bloquear a tela pausa o tratamento sem estragar o arquivo, e ele continua de onde parou ao voltar. No caminho rápido a janelinha nem é necessária. Nos dois caminhos a qualidade é a mesma: nada é reduzido para acelerar.</p>
   <p id="appVersion"></p>
   <p><b>Compartilhar:</b> o Chrome só compartilha arquivo de até <b>50 MB</b> direto do app (limite do navegador, não do tratamento). Vídeo tratado maior que isso: toque em <b>Baixar</b> e compartilhe da galeria/Downloads, ou suba direto no TikTok pelo arquivo baixado — a qualidade é a mesma.</p>
 </div>
@@ -380,7 +380,7 @@ const PRESETS={
   // o áspero), suavizar aspereza alto, grave aveludado mantido, ruído moderado
   recuperacao:{intensity:65,bass:65,clarity:30,harsh:80,noise:55,volume:100}
 };
-const APP_VERSION='v12';
+const APP_VERSION='v13';
 const DEFAULTS={preset:'estudio',...PRESETS.estudio};
 const PRESET_NAMES={estudio:'Estúdio aveludado',limpeza:'Limpeza forte',
   natural:'Natural leve',recuperacao:'Recuperação suave'};
@@ -915,6 +915,20 @@ function exportTransition(state,event){
   };
   return (table[state]&&table[state][event])||state;
 }
+// decisão do vigia (pura e testável): pausa limpa só se o vídeo parou de
+// avançar de verdade ou o áudio ficou suspenso sem voltar. NÃO usa frames
+// desenhados: com a página oculta em PiP, o requestVideoFrameCallback para
+// de disparar no Chrome Android mesmo com o vídeo tocando na janelinha —
+// era isso que pausava a exportação quando ele saía para outro app (v12).
+function stallDecision(o){
+  if(!o.exportLive||o.state==='stalled'||o.state==='finishing') return null;
+  if(o.ended) return null;
+  if(o.paused) return o.now-o.startedAt>1500?'paused':null;
+  if(o.acState==='suspended'&&o.acSuspendedSince&&
+     o.now-o.acSuspendedSince>6000) return 'audio-suspended';
+  if(o.now-o.lastAdvanceAt>4000) return 'no-advance';
+  return null;
+}
 // exportacao-estado-fim
 // ATENÇÃO: vírgula, não ponto e vírgula, nesta declaração — na v9 um ';'
 // aqui fazia o script morrer neste ponto ('use strict': atribuir a
@@ -925,7 +939,8 @@ let recorder=null,chunks=[],resultBlob=null,resultUrl=null,resultName='',resultF
     exportCfgSnapshot=null,
     wakeLock=null,exportCancelled=false,drawRaf=0,exportStartedAt=0,
     exportState='idle',exportLive=false,lastFrameMediaTime=-1,lastFrameAt=0,
-    stallNotified=false,lastMediaSessionPct=-1;
+    stallNotified=false,lastMediaSessionPct=-1,lastAdvanceAt=0,
+    lastAdvanceTime=-1,acSuspendedSince=0,legacyCaptureStream=false;
 function setExportState(event){ exportState=exportTransition(exportState,event);
   return exportState; }
 function pipSupported(){ return !!(document.pictureInPictureEnabled&&
@@ -934,8 +949,15 @@ function inPiP(){ return document.pictureInPictureElement===vid; }
 async function enterPiP(){
   if(inPiP()) return true;
   if(!pipSupported()) return false;
-  try{ await vid.requestPictureInPicture(); return true; }
-  catch(e){ return false; }
+  try{
+    // o PiP tem que ser do vídeo em exportação TOCANDO: pedir com o vídeo
+    // pausado (ex.: vigia tinha pausado) flutua um quadro parado e a
+    // exportação não anda em outro app. Retoma antes de pedir.
+    vid.disablePictureInPicture=false;
+    if(exportLive&&exportState==='stalled') await resumeExport();
+    if(vid.paused&&!vid.ended) await vid.play();
+    await vid.requestPictureInPicture(); return true;
+  }catch(e){ return false; }
 }
 async function exitPiP(){
   if(!inPiP()) return;
@@ -1039,6 +1061,8 @@ async function resumeExport(){
   if(inPiP()) setExportState('pip-enter');
   stallNotified=false;
   lastFrameAt=performance.now(); lastFrameMediaTime=vid.currentTime;
+  lastAdvanceAt=performance.now(); lastAdvanceTime=vid.currentTime;
+  acSuspendedSince=0;
   if(recorder&&recorder.state==='paused'){ try{ recorder.resume(); }catch(e){} }
   progHint(inPiP()?'Janelinha aberta: pode usar outros apps.':'');
   try{ await vid.play(); }catch(e){ stallExport('play-failed'); }
@@ -1152,7 +1176,21 @@ async function startLegacyExport(cfgExport,fallbackReason){
     vid.addEventListener('seeked',ok,{once:true}); vid.currentTime=0;
     setTimeout(ok,1200); });
 
-  const out=new MediaStream([...canvas.captureStream(30).getVideoTracks(),
+  // v13: a faixa de vídeo vem direto do elemento (captureStream), não do
+  // desenho em canvas. Com a página oculta em PiP, o desenho congela
+  // (rVFC/rAF param) e o vigia pausava a exportação em outro app — relato
+  // dele na v12. A faixa capturada do elemento continua fluindo na
+  // janelinha, na resolução original. Canvas fica de reserva.
+  let videoTracks=[];
+  legacyCaptureStream=false;
+  try{
+    const cap=vid.captureStream?vid.captureStream():
+      (vid.mozCaptureStream?vid.mozCaptureStream():null);
+    if(cap) videoTracks=cap.getVideoTracks();
+  }catch(e){ videoTracks=[]; }
+  if(videoTracks.length) legacyCaptureStream=true;
+  else videoTracks=canvas.captureStream(30).getVideoTracks();
+  const out=new MediaStream([...videoTracks,
     ...streamDest.stream.getAudioTracks()]);
   const vbps=Math.round(Math.min(16000000,Math.max(4000000,cw*ch*7)));
   try{
@@ -1165,7 +1203,8 @@ async function startLegacyExport(cfgExport,fallbackReason){
   exportStartedAt=performance.now();
   recorder.start(1000);
   exportLive=true;
-  draw();
+  lastAdvanceAt=performance.now(); lastAdvanceTime=0; acSuspendedSince=0;
+  if(!legacyCaptureStream) draw(); // com captureStream não há desenho
   try{ await vid.play(); }
   catch(e){ cancelExport(); toast('Não consegui tocar o vídeo para tratar.'); return; }
   setExportState('play');
@@ -1191,13 +1230,21 @@ setInterval(()=>{
   if(isFinite(vid.duration)&&vid.duration>0)
     setProgress(Math.min(1,vid.currentTime/vid.duration));
   if(!exportLive||exportState==='stalled'||exportState==='finishing') return;
-  if(ac&&ac.state==='suspended') ac.resume().catch(()=>{});
   const now=performance.now();
-  if(vid.paused&&!vid.ended&&now-exportStartedAt>1500){ stallExport('paused'); return; }
-  // vídeo tocando mas nenhum frame novo apresentado há >2,5 s (página oculta
-  // sem PiP, tela bloqueada): pausa limpa em vez de gravar quadro congelado
-  if(!vid.paused&&!vid.ended&&now-lastFrameAt>2500&&
-     vid.currentTime-lastFrameMediaTime>1.5) stallExport('no-frames');
+  if(vid.currentTime>lastAdvanceTime+0.05){
+    lastAdvanceTime=vid.currentTime; lastAdvanceAt=now;
+  }
+  if(ac&&ac.state==='suspended'){
+    if(!acSuspendedSince) acSuspendedSince=now;
+    ac.resume().catch(()=>{});
+  }else acSuspendedSince=0;
+  // pausa limpa só se o tempo do vídeo parou de avançar (ou o áudio ficou
+  // suspenso sem voltar) — nunca por falta de frame desenhado, que é o
+  // comportamento normal da página oculta em PiP
+  const reason=stallDecision({exportLive,state:exportState,paused:vid.paused,
+    ended:vid.ended,now,startedAt:exportStartedAt,lastAdvanceAt,
+    acState:ac?ac.state:'running',acSuspendedSince});
+  if(reason) stallExport(reason);
 },500);
 vid.addEventListener('pause',()=>{
   if(fastExporting) return;
@@ -1566,9 +1613,12 @@ async function fixRecordedDuration(blob,type,durMs){
    - Vídeo H.264 compatível: pacotes COPIADOS sem reencodar (qualidade bit
      a bit, rotação e timestamps preservados, incluindo atraso de B-frame
      via compositionTimeOffset). É o caso típico dos vídeos dele.
-   - Vídeo incompatível (HEVC/VP9/AV1, maior que o teto, NAL estranho):
-     reencoda com VideoDecoder/VideoEncoder H.264 na mesma resolução
-     (teto 1080x1920) e mesmo bitrate da v5, com backpressure.
+   - v13: MP4 fragmentado (o que o RostoNoCanto grava) entra no rápido:
+     o probe alimenta o arquivo em fatias e monta a tabela dos moof.
+     HEVC/VP9/AV1 com descrição no arquivo também copiam sem reencodar.
+   - Vídeo incompatível com cópia: reencoda com VideoDecoder/VideoEncoder
+     H.264 na mesma resolução (teto 1080x1920) e mesmo bitrate da v5,
+     com backpressure.
    - Áudio: AudioDecoder por pacotes -> PCM em trechos -> a MESMA cadeia
      tratada renderizada offline por trecho (com pré-rolo para o estado do
      gate/compressor não "piscar" na emenda) e limiter por último, na
@@ -1634,7 +1684,8 @@ function chooseFastPath(p){
   if(!p.hasWebCodecs) return legacy('sem WebCodecs');
   if(!p.aacEncode) return legacy('sem codificador AAC');
   if(!p.audio.decodeOk) return legacy('áudio não decodificável');
-  if(p.isFragmented) return legacy('MP4 fragmentado');
+  // MP4 fragmentado (o que o RostoNoCanto grava) entra: o probe lê os
+  // fragmentos e monta a tabela de amostras (v13)
   if(!p.editsOk) return legacy('edit list complexa');
   if(p.fileSize>FAST_MAX_SIZE) return legacy('arquivo grande demais');
   if(p.duration>FAST_MAX_DUR) return legacy('vídeo longo demais');
@@ -1643,25 +1694,46 @@ function chooseFastPath(p){
     return legacy('taxa de amostragem');
   if(p.video.rotation===null) return legacy('rotação não suportada');
   // cópia não decodifica nada: não há motivo para limitar a 1080p — vídeo
-  // 2K/4K H.264 também copia bit a bit (o teto de resolução só vale para
-  // o reencode e para o caminho tradicional, que desenham em canvas)
-  const copyOk=/^avc1\./.test(p.video.codec)&&p.video.lengthSize===3&&
+  // 2K/4K também copia bit a bit (o teto de resolução só vale para o
+  // reencode e para o caminho tradicional, que desenham em canvas).
+  // v13: além do H.264, copia HEVC/VP9/AV1 quando a descrição do codec
+  // está no arquivo (o muxer escreve hvc1/vp09/av01) — era o caso de
+  // arquivo exportado de outro editor caindo no tradicional por "codec".
+  const muxCodec=/^avc1\./.test(p.video.codec)?'avc'
+    :/^(hev1|hvc1)\./.test(p.video.codec)?'hevc'
+    :/^vp09\./.test(p.video.codec)?'vp9'
+    :/^av01\./.test(p.video.codec)?'av1':null;
+  const copyOk=!!muxCodec&&p.video.hasDesc&&
     p.video.width<=7680&&p.video.height<=7680;
-  if(copyOk) return {mode:'copy',reason:'H.264 compatível: cópia sem perda'};
+  if(copyOk) return {mode:'copy',muxCodec,
+    reason:'cópia sem perda ('+muxCodec+')'};
   if(p.video.decodeOk&&p.video.encodeOk)
     return {mode:'reencode',reason:'reencodar na mesma qualidade da v5'};
-  return legacy('codec de vídeo não suportado');
+  return legacy('codec:'+p.video.codec);
 }
 // motivo da queda para o tradicional em linguagem simples, para a tela
 // de progresso mostrar (antes ficava só no console e parecia que o
 // caminho rápido tinha sido removido)
+function codecFriendlyName(codec){
+  const c=String(codec||'');
+  if(/^avc1\./.test(c)) return 'H.264 ('+c+')';
+  if(/^(hev1|hvc1)\./.test(c)) return 'HEVC/H.265 ('+c+')';
+  if(/^vp09\./.test(c)) return 'VP9 ('+c+')';
+  if(/^av01\./.test(c)) return 'AV1 ('+c+')';
+  if(/^mp4v\./.test(c)) return 'MPEG-4 ('+c+')';
+  return c||'desconhecido';
+}
 function fastReasonText(reason){
+  if(typeof reason==='string'&&reason.startsWith('codec:'))
+    return 'o codec de vídeo deste arquivo ('+
+      codecFriendlyName(reason.slice(6))+
+      ') não é suportado pelo caminho rápido';
   const map={
     'sem faixa de vídeo ou de áudio':'o arquivo não tem faixa de vídeo e de áudio reconhecível',
     'sem WebCodecs':'este navegador não tem o recurso do caminho rápido (WebCodecs)',
     'sem codificador AAC':'este aparelho não codifica o áudio tratado no caminho rápido',
     'áudio não decodificável':'o áudio deste arquivo não é decodificável pelo caminho rápido',
-    'MP4 fragmentado':'o vídeo está em formato fragmentado (comum em gravação de tela e no arquivo que sai do RostoNoCanto), que o caminho rápido ainda não lê',
+    'MP4 fragmentado':'não consegui ler os fragmentos deste MP4 (formato do RostoNoCanto e de gravação de tela) no caminho rápido',
     'edit list complexa':'a linha do tempo deste arquivo é complexa demais para o caminho rápido',
     'arquivo grande demais':'o arquivo é grande demais para o caminho rápido (acima de 1,5 GB)',
     'vídeo longo demais':'o vídeo é longo demais para o caminho rápido (acima de 30 minutos)',
@@ -1765,6 +1837,34 @@ function assembleSegments(segments){
   }
   return parts;
 }
+// converte prefixos de tamanho de NAL (1-3 bytes) para 4 bytes, para
+// copiar H.264/HEVC cujo avcC/hvcC declara lengthSize menor que 4
+function convertNalLengths(data,lengthSize){
+  if(!lengthSize||lengthSize>=4) return data;
+  const parts=[]; let pos=0,total=0;
+  while(pos+lengthSize<=data.length){
+    let len=0;
+    for(let i=0;i<lengthSize;i++) len=(len<<8)|data[pos+i];
+    pos+=lengthSize;
+    if(pos+len>data.length) return data; // malformado: não mexe
+    const head=new Uint8Array(4);
+    head[0]=len>>>24; head[1]=len>>>16; head[2]=len>>>8; head[3]=len;
+    parts.push(head,data.subarray(pos,pos+len));
+    total+=4+len; pos+=len;
+  }
+  if(pos!==data.length) return data;
+  const out=new Uint8Array(total); let o=0;
+  for(const part of parts){ out.set(part,o); o+=part.length; }
+  return out;
+}
+// avcC/hvcC copiado com lengthSizeMinusOne=3 (casa com a conversão acima)
+function patchDescLengthSize(descBytes,muxCodec){
+  if(!descBytes) return descBytes;
+  const out=Uint8Array.from(descBytes);
+  if(muxCodec==='avc'&&out.length>4) out[4]=(out[4]&0xFC)|3;
+  if(muxCodec==='hevc'&&out.length>21) out[21]=(out[21]&0xFC)|3;
+  return out;
+}
 // string de codec AVC para o VideoEncoder conforme resolução/fps
 function avcCodecString(w,h,fps){
   const mbps=w*h*Math.max(1,fps)/256; // macroblocos por segundo
@@ -1822,8 +1922,8 @@ async function loadFastLibs(){
    a correção de offset das boxes de descrição (o moov é alimentado logo
    após o ftyp, então os offsets internos vêm deslocados). */
 async function probeMp4(file){
-  const boxes=[]; let off=0;
-  while(off+8<=file.size&&boxes.length<64){
+  const boxes=[]; let off=0,hasMoof=false;
+  while(off+8<=file.size&&boxes.length<2048){
     checkFastCancel();
     const head=new Uint8Array(await file.slice(off,off+16).arrayBuffer());
     if(head.length<8) break;
@@ -1834,13 +1934,38 @@ async function probeMp4(file){
     else if(size===0) size=file.size-off;
     if(size<8||off+size>file.size+8) break;
     boxes.push({type,off,size});
+    if(type==='moof'){ hasMoof=true; break; } // fragmentado: ver abaixo
     off+=size;
   }
   const ftyp=boxes.find(b=>b.type==='ftyp');
   const moov=boxes.find(b=>b.type==='moov');
-  if(!ftyp||!moov) throw new Error('MP4 sem ftyp/moov reconhecível');
+  if(!ftyp) throw new Error('MP4 sem ftyp reconhecível');
+  if(hasMoof){
+    // MP4 fragmentado (o que o RostoNoCanto e gravação de tela produzem):
+    // a tabela de amostras vive nos moof, então alimenta o arquivo inteiro
+    // em fatias sequenciais, descartando os dados do mdat (memória só das
+    // tabelas). Offsets ficam absolutos, sem correção.
+    const mp4=MP4Box.createFile(false);
+    let info=null,error=null;
+    mp4.onReady=i=>{ info=i; };
+    mp4.onError=e=>{ error=e; };
+    const SLICE=4*1048576;
+    for(let at=0;at<file.size;at+=SLICE){
+      checkFastCancel();
+      const ab=await file.slice(at,Math.min(file.size,at+SLICE)).arrayBuffer();
+      ab.fileStart=at;
+      mp4.appendBuffer(ab);
+      if(at%(SLICE*8)===0) await yieldTask();
+    }
+    try{ mp4.flush(); }catch(e){}
+    if(error||!info) throw new Error('mp4box não reconheceu o arquivo fragmentado');
+    const samples={};
+    for(const t of info.tracks) samples[t.id]=mp4.getTrackSamplesInfo(t.id)||[];
+    return {info,samples,descOffsetCorrection:0,fragmented:true};
+  }
+  if(!moov) throw new Error('MP4 sem moov reconhecível');
   if(moov.size>256*1048576) throw new Error('moov grande demais');
-  const mp4=MP4Box.createFile();
+  const mp4=MP4Box.createFile(false);
   let info=null,error=null;
   mp4.onReady=i=>{ info=i; };
   mp4.onError=e=>{ error=e; };
@@ -1890,7 +2015,7 @@ async function tryFastExport(cfgExport){
   try{
   await loadFastLibs(); // sem internet na 1ª vez: cai para o tradicional
   checkFastCancel();
-  const {info,samples,descOffsetCorrection}=await probeMp4(file);
+  const {info,samples,descOffsetCorrection,fragmented}=await probeMp4(file);
   const vt=info.videoTracks&&info.videoTracks[0];
   const at=info.audioTracks&&info.audioTracks[0];
   if(!vt||!at){ lastFastFallbackReason=
@@ -1899,10 +2024,15 @@ async function tryFastExport(cfgExport){
     lastFastFallbackReason=fastReasonText('HE-AAC/SBR'); return null; }
   const vSamples=samples[vt.id]||[], aSamples=samples[at.id]||[];
   if(!vSamples.length||!aSamples.length){
-    lastFastFallbackReason=fastReasonText('sem amostras'); return null; }
+    lastFastFallbackReason=fastReasonText(fragmented||info.isFragmented
+      ?'MP4 fragmentado':'sem amostras'); return null; }
   const vEdit=editOffsetSec(vt,info.timescale), aEdit=editOffsetSec(at,info.timescale);
   const rotation=rotationFromMatrix(vt.matrix);
-  const duration=Math.max(vt.duration/vt.timescale,at.duration/at.timescale);
+  // fragmentado pode trazer duração zerada no cabeçalho: usa a última amostra
+  const lastEnd=(arr,ts)=>arr.length
+    ?(arr[arr.length-1].dts+arr[arr.length-1].duration)/ts:0;
+  const duration=Math.max(vt.duration/vt.timescale,at.duration/at.timescale,
+    lastEnd(vSamples,vt.timescale),lastEnd(aSamples,at.timescale));
   const aacEncode=await AudioEncoder.isConfigSupported({
     codec:'mp4a.40.2',sampleRate:at.audio.sample_rate,
     numberOfChannels:at.audio.channel_count,bitrate:192000})
@@ -1934,7 +2064,10 @@ async function tryFastExport(cfgExport){
     fileSize:file.size,duration,isFragmented:!!info.isFragmented,
     hasWebCodecs,aacEncode,editsOk:vEdit!==null&&aEdit!==null,
     video:{codec:vt.codec,width:vt.video.width,height:vt.video.height,
-      rotation,lengthSize:desc0&&desc0.avcC?desc0.avcC.lengthSizeMinusOne:null,
+      rotation,
+      lengthSize:desc0&&(desc0.avcC||desc0.hvcC)
+        ?(desc0.avcC||desc0.hvcC).lengthSizeMinusOne:null,
+      hasDesc:!!(desc0&&(desc0.avcC||desc0.hvcC||desc0.vpcC||desc0.av1C)),
       decodeOk:videoDecodeOk,encodeOk:videoEncodeOk},
     audio:{codec:at.codec,channels:at.audio.channel_count,
       sampleRate:at.audio.sample_rate,decodeOk:audioDecodeOk}
@@ -1980,7 +2113,8 @@ async function runFastPipeline(o){
   const muxer=new Mp4Muxer.Muxer({
     target:new Mp4Muxer.StreamTarget({chunked:false,
       onData:(data,position)=>segments.push({data,position})}),
-    video:{codec:'avc',width:choice.mode==='copy'?vt.video.width:o.outW,
+    video:{codec:choice.mode==='copy'?(choice.muxCodec||'avc'):'avc',
+      width:choice.mode==='copy'?vt.video.width:o.outW,
       height:choice.mode==='copy'?vt.video.height:o.outH,
       rotation:choice.mode==='copy'?rotation:0},
     audio:{codec:'aac',numberOfChannels:channels,sampleRate:rate},
@@ -2157,17 +2291,24 @@ async function runFastPipeline(o){
   async function ensureVideoMeta(firstSample){
     if(videoState.meta) return videoState.meta;
     const desc=firstSample.description;
-    let description=null;
-    if(desc&&desc.avcC){
-      description=await readDescBoxBytes(file,desc.avcC,o.descOffsetCorrection)
-        ||avcCFromDescription(desc);
-      if(desc.avcC.lengthSizeMinusOne!==3&&choice.mode==='copy')
-        throw new Error('NAL com tamanho não suportado para cópia');
-    }
+    const cfgBox=desc&&(desc.avcC||desc.hvcC||desc.vpcC||desc.av1C);
+    let description=cfgBox
+      ?await readDescBoxBytes(file,cfgBox,o.descOffsetCorrection):null;
+    if(!description&&desc&&desc.avcC) description=avcCFromDescription(desc);
+    // H.264/HEVC com prefixo de NAL menor que 4 bytes: converte os pacotes
+    // e ajusta a descrição, em vez de desistir da cópia
+    const lenBox=desc&&(desc.avcC||desc.hvcC);
+    videoState.nalLengthSize=lenBox?lenBox.lengthSizeMinusOne+1:4;
+    if(description&&videoState.nalLengthSize<4)
+      description=patchDescLengthSize(description,choice.muxCodec);
+    // o muxer exige colorSpace para montar o vpcC do VP9
+    const colorSpace=colorSpaceFromDesc(desc)||(choice.muxCodec==='vp9'
+      ?{primaries:'bt709',transfer:'bt709',matrix:'bt709',fullRange:false}
+      :undefined);
     videoState.meta={decoderConfig:{codec:vt.codec,
       codedWidth:vt.video.width,codedHeight:vt.video.height,
       ...(description?{description}:{}),
-      ...(colorSpaceFromDesc(desc)?{colorSpace:colorSpaceFromDesc(desc)}:{})}};
+      ...(colorSpace?{colorSpace}:{})}};
     return videoState.meta;
   }
   async function ensureVideoCodecs(firstSample){
@@ -2274,7 +2415,9 @@ async function runFastPipeline(o){
       if(vBatch.length&&choice.mode==='copy'){
         const meta=await ensureVideoMeta(vBatch[0]);
         for(const s of vBatch){
-          const data=await sampleData(s);
+          let data=await sampleData(s);
+          if(videoState.nalLengthSize&&videoState.nalLengthSize<4)
+            data=convertNalLengths(data,videoState.nalLengthSize);
           videoState.chunks++;
           const first=videoState.chunks===1;
           addChunk(true,()=>muxer.addVideoChunkRaw(data,
