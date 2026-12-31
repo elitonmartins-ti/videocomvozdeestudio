@@ -186,3 +186,23 @@ lerem o tempo certo.
   áudio, preset nos números dele (70/75/55/65/45/100), loudness/amostragem,
   caminho rápido e fallback intactos; configurações salvas preservadas.
   Cache `videocomvozdeestudio-v7`.
+
+- **v8** — **auditoria dos ajustes de áudio** (ele aprovou o visual da v7,
+  mas não teve certeza de que os ajustes funcionavam como antes no
+  Original × Tratado e ao salvar). Conferência: o JS de áudio da v7 era
+  idêntico ao da v6 (diff só folha/compartilhar) e A/B/sliders foram
+  provados em teste com mocks (seco/tratado 1/0, parâmetros chegando aos
+  nós). Dois problemas reais encontrados e corrigidos: (1) com a folha de
+  ajustes aberta, a base com play e Original × Tratado ficava escondida
+  atrás dela — não dava para ouvir enquanto ajustava sem fechar a folha;
+  a folha ganhou o próprio play + Original/Tratado, sincronizados com os
+  da base. (2) Corrida de loudness: mudar um slider e tratar em seguida
+  (dentro do debounce de 600 ms, ou durante a medição inicial) podia
+  salvar com o ganho de normalização dos ajustes anteriores, e a
+  exportação lia os ajustes globais a cada trecho. Agora a medição guarda
+  a assinatura dos ajustes que representa, o toque em Tratar confere e
+  remede se estiver velha, tira uma foto dos ajustes que vale do começo
+  ao fim (caminho rápido, tradicional e tela de resultado) e
+  preset/sliders/normalização ficam travados durante o salvamento.
+  Qualidade, cadeia, preset nos números dele, layout v7, compartilhar v7,
+  caminho rápido e fallback intactos. Cache `videocomvozdeestudio-v8`.

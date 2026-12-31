@@ -87,11 +87,11 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
 #timeLbl{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
 #abRow{display:none;align-items:center;gap:10px;padding:8px 0 0}
 #abRow.on{display:flex}
-#abToggle{display:flex;background:var(--panel);border:1px solid var(--line);
+#abToggle,.abToggle{display:flex;background:var(--panel);border:1px solid var(--line);
   border-radius:999px;padding:3px;flex:0 0 auto}
-#abToggle button{border-radius:999px;padding:8px 16px;font-size:13.5px;font-weight:700;color:var(--muted)}
-#abToggle button.active{background:#3a3a3c;color:#fff}
-#abToggle button.active.wet{background:var(--salmon);color:#fff}
+#abToggle button,.abToggle button{border-radius:999px;padding:8px 16px;font-size:13.5px;font-weight:700;color:var(--muted)}
+#abToggle button.active,.abToggle button.active{background:#3a3a3c;color:#fff}
+#abToggle button.active.wet,.abToggle button.active.wet{background:var(--salmon);color:#fff}
 #meterWrap{flex:1;min-width:0}
 #meterLbl{font-size:10.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
 #meter{height:9px;border-radius:99px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
@@ -120,6 +120,14 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
 #sheetClose{width:40px;height:40px;border-radius:50%;background:rgba(28,28,28,.78);
   border:1px solid rgba(255,255,255,.25);font-size:17px;font-weight:700}
 #sheet section{padding:12px 0 0}
+/* ouvir enquanto ajusta: com a folha aberta a base (play/A/B) fica escondida
+   atrás dela, então a folha tem o próprio play + Original/Tratado */
+#sheetTransport{display:flex;align-items:center;gap:10px;padding:8px 0 2px}
+#sheetPlayBtn{width:44px;height:44px;flex:0 0 auto;border-radius:50%;
+  background:var(--panel2);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center}
+#sheetPlayBtn svg{width:18px;height:18px;fill:var(--txt)}
+#sheetTransport .hint{flex:1;font-size:11.5px;color:var(--muted);line-height:1.35}
 .secTitle{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
   color:var(--cyan);margin:0 0 9px}
 #presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -255,6 +263,14 @@ body.sheet-open #rail,body.sheet-open #dock{opacity:0;pointer-events:none}
 <div id="sheet" role="dialog" aria-label="Ajustes e ajuda">
   <div class="grab"></div>
   <div id="sheetHead"><b>Ajustes da voz</b><button id="sheetClose" type="button" aria-label="Fechar ajustes">✕</button></div>
+<div id="sheetTransport">
+  <button id="sheetPlayBtn" type="button" aria-label="Tocar ou pausar"></button>
+  <div class="abToggle" role="group" aria-label="Comparar áudio original e tratado">
+    <button id="sheetAbOriginal" type="button">Original</button>
+    <button id="sheetAbTreated" type="button" class="wet active">Tratado</button>
+  </div>
+  <div class="hint">Ouça enquanto ajusta: as mudanças valem na hora.</div>
+</div>
 <section id="presetSection">
   <p class="secTitle">Preset</p>
   <div id="presets">
@@ -365,6 +381,14 @@ const PRESETS={
   recuperacao:{intensity:65,bass:65,clarity:30,harsh:80,noise:55,volume:100}
 };
 const DEFAULTS={preset:'estudio',normalize:true,...PRESETS.estudio};
+// assinatura dos ajustes que mudam o áudio tratado medido (volume final e o
+// liga/desliga da normalização não entram: a medição exclui os dois). Serve
+// para saber se o ganho de loudness guardado ainda corresponde à tela —
+// sem isso, mudar um slider e tratar em seguida salvava com o ganho dos
+// ajustes anteriores.
+// assinatura-ajustes-inicio
+function cfgSignature(c){ return [c.intensity,c.bass,c.clarity,c.harsh,c.noise].join('|'); }
+// assinatura-ajustes-fim
 let cfg={...DEFAULTS};
 try{ // chave nova (v2, novo nome do app); migra a salva na v1, completando o
   // slider novo com o padrão do preset que ele tinha escolhido
@@ -385,11 +409,14 @@ function syncUI(){
   $('normalizeToggle').checked=!!cfg.normalize;
 }
 document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{
+  if(exporting){ toast('Espere o tratamento terminar para mudar os ajustes.'); return; }
   cfg={preset:b.dataset.preset,normalize:cfg.normalize,...PRESETS[b.dataset.preset]};
   saveCfg(); syncUI(); applyAudioParams(); scheduleMeasure();
 });
 for(const [key,sid,oid,suf] of SLIDERS){
-  $(sid).addEventListener('input',e=>{ cfg[key]=Number(e.target.value);
+  $(sid).addEventListener('input',e=>{
+    if(exporting){ syncUI(); toast('Espere o tratamento terminar para mudar os ajustes.'); return; }
+    cfg[key]=Number(e.target.value);
     $(oid).textContent=cfg[key]+suf; saveCfg(); applyAudioParams();
     if(key!=='volume') scheduleMeasure(); else updateLoudRow(); });
 }
@@ -401,6 +428,7 @@ $('restoreBtn').onclick=()=>{
 };
 
 $('normalizeToggle').addEventListener('change',e=>{
+  if(exporting){ syncUI(); toast('Espere o tratamento terminar para mudar os ajustes.'); return; }
   cfg.normalize=e.target.checked; saveCfg(); applyAudioParams(); updateLoudRow();
 });
 
@@ -564,9 +592,10 @@ function chainValues(c){
     softClip:0.25+0.65*k, deess:0.2+0.6*(c.clarity/100)*k,
     harsh:(c.harsh/100)*(0.5+0.5*k) };
 }
-function applyAudioParams(){
+function applyAudioParams(cfgUse,normLinUse){
   if(!ac) return;
-  const t=ac.currentTime, v=chainValues(cfg);
+  cfgUse=cfgUse||cfg;
+  const t=ac.currentTime, v=chainValues(cfgUse);
   const set=(p,val)=>p.setTargetAtTime(val,t,0.03);
   set(eq.bass.gain, v.bass);                             // bass boost até ~+9 dB
   set(eq.mud.gain, v.mud);                               // tira a "lama" ~300 Hz
@@ -577,8 +606,9 @@ function applyAudioParams(){
   comp.knee.value=18; comp.attack.value=0.004; comp.release.value=0.18;
   // ganho de compensação do compressor + volume do usuário, entrando no
   // limiter (teto -4,5 dB): volume percebido mantido, pico com margem
-  set(finalGain.gain, v.makeup*(cfg.volume/100));
-  if(normGain) set(normGain.gain, cfg.normalize? loud.normGainLin : 1);
+  set(finalGain.gain, v.makeup*(cfgUse.volume/100));
+  if(normGain) set(normGain.gain, cfgUse.normalize
+    ? (normLinUse!=null?normLinUse:loud.normGainLin) : 1);
   if(gateNode){
     set(gateNode.parameters.get('threshold'), v.gateThr); // mais ruído = gate mais alto
     set(gateNode.parameters.get('floor'), v.gateFloor);
@@ -590,8 +620,11 @@ function applyAudioParams(){
 
 function setAB(wet,instant){
   treated=wet;
-  $('abOriginal').classList.toggle('active',!wet);
-  $('abTreated').classList.toggle('active',wet);
+  for(const [o,t] of [['abOriginal','abTreated'],
+                      ['sheetAbOriginal','sheetAbTreated']]){
+    $(o).classList.toggle('active',!wet);
+    $(t).classList.toggle('active',wet);
+  }
   if(!ac) return;
   const t=ac.currentTime, tc=instant?0.001:0.012;
   dryGain.gain.setTargetAtTime(wet?0:1,t,tc);
@@ -599,6 +632,8 @@ function setAB(wet,instant){
 }
 $('abOriginal').onclick=async()=>{ await initAudio(); setAB(false); };
 $('abTreated').onclick=async()=>{ await initAudio(); setAB(true); };
+$('sheetAbOriginal').onclick=async()=>{ await initAudio(); setAB(false); };
+$('sheetAbTreated').onclick=async()=>{ await initAudio(); setAB(true); };
 
 /* medidor de nível do barramento (o que está ouvindo / exportando) */
 let meterOn=false;
@@ -723,7 +758,7 @@ function computeNormGainDb(measuredLufs,peakDb){
 
 const loud={state:'idle',origLufs:null,treatedLufs:null,normGainDb:0,
   normGainLin:1,buffer:null,file:null,token:0,pending:null,debounce:0,
-  mode:null,sampled:false};
+  mode:null,sampled:false,cfgSig:null};
 function updateLoudRow(){
   const row=$('loudRow');
   if(!hasVideo){ row.classList.remove('on'); return; }
@@ -756,9 +791,9 @@ async function decodeForLoudness(file){
    opts.normGain entram antes do limiter (que é o último, igual à cadeia ao
    vivo); sem opts, é a medição de loudness: só compensação, sem volume,
    sem normalização e sem limiter. */
-async function buildOfflineChain(off,channels,opts){
+async function buildOfflineChain(off,channels,opts,cfgUse){
   opts=opts||{};
-  const v=chainValues(cfg);
+  const v=chainValues(cfgUse||cfg);
   const hp=off.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=75; hp.Q.value=0.7;
   const mk=(type,freq,gain,q)=>{ const f=off.createBiquadFilter(); f.type=type;
     f.frequency.value=freq; f.gain.value=gain; if(q)f.Q.value=q; return f; };
@@ -808,7 +843,7 @@ async function renderTreatedOffline(buf){
 async function analyzeLoudness(file){
   const token=++loud.token;
   loud.state='measuring'; loud.buffer=null; loud.normGainDb=0; loud.normGainLin=1;
-  loud.sampled=false; loud.mode=null;
+  loud.sampled=false; loud.mode=null; loud.cfgSig=null;
   updateLoudRow(); applyAudioParams();
   loud.pending=(async()=>{
     try{
@@ -848,6 +883,7 @@ async function analyzeLoudness(file){
 async function measureTreated(token){
   if(!loud.buffer) return false;
   loud.state='measuring'; updateLoudRow();
+  const sig=cfgSignature(cfg); // ajustes que esta medição representa
   try{
     const rendered=await renderTreatedOffline(loud.buffer);
     if(token!==loud.token) return false;
@@ -856,6 +892,7 @@ async function measureTreated(token){
     loud.treatedLufs=m.lufs;
     loud.normGainDb=computeNormGainDb(m.lufs,m.peakDb);
     loud.normGainLin=Math.pow(10,loud.normGainDb/20);
+    loud.cfgSig=sig;
     loud.state=isFinite(m.lufs)?'ready':'unavailable';
   }catch(e){
     if(token!==loud.token) return false;
@@ -865,14 +902,23 @@ async function measureTreated(token){
   return loud.state==='ready';
 }
 function scheduleMeasure(){
-  if(exporting||(!loud.buffer&&loud.mode!=='sample')) return;
+  if(exporting||!loud.file) return;
   clearTimeout(loud.debounce);
-  loud.debounce=setTimeout(()=>{ const token=++loud.token;
+  loud.debounce=setTimeout(async()=>{
+    if(exporting) return;
+    // medição em andamento (ex.: ainda decodificando): espera ela acabar e
+    // só remede se os ajustes mudaram no meio do caminho
+    if(loud.state==='measuring'&&loud.pending){
+      await loud.pending.catch(()=>{});
+      if(exporting||cfgSignature(cfg)===loud.cfgSig) return;
+    }
+    const token=++loud.token;
     loud.state='measuring'; updateLoudRow();
     loud.pending=(async()=>{
       try{
-        if(loud.buffer){ await measureTreated(token); }
-        else await measureBySampling(token);
+        if(loud.buffer) await measureTreated(token);
+        else if(loud.mode==='sample') await measureBySampling(token);
+        else await analyzeLoudness(loud.file);
       }catch(e){
         if(token!==loud.token) return;
         loud.normGainDb=0; loud.normGainLin=1;
@@ -883,6 +929,38 @@ function scheduleMeasure(){
   },600);
 }
 
+/* garante que o ganho de loudness corresponde aos ajustes que vão ser
+   salvos (foto tirada no toque em Tratar). Sem isso, mudar um slider e
+   tratar dentro da janela do debounce — ou durante a medição inicial —
+   salvava com o ganho dos ajustes anteriores. */
+async function ensureLoudnessCurrent(cfgUse){
+  if(!cfgUse.normalize||!loud.file) return;
+  const sig=cfgSignature(cfgUse);
+  const fresh=()=>loud.state==='ready'&&loud.cfgSig===sig;
+  if(fresh()) return;
+  clearTimeout(loud.debounce);
+  toast('Medindo o volume antes de tratar…');
+  const wait30=p=>Promise.race([Promise.resolve(p).catch(()=>{}),
+    new Promise(ok=>setTimeout(ok,30000))]); // não trava para sempre
+  if(loud.state==='measuring'&&loud.pending) await wait30(loud.pending);
+  if(fresh()||loud.state==='unavailable') { applyAudioParams(); return; }
+  if(loud.buffer){
+    const token=++loud.token;
+    await wait30(loud.pending=measureTreated(token));
+  }else if(loud.mode==='sample'&&loud.state!=='pendingGesture'){
+    const token=++loud.token;
+    loud.state='measuring'; updateLoudRow();
+    await wait30(loud.pending=measureBySampling(token).catch(e=>{
+      if(token!==loud.token) return;
+      loud.normGainDb=0; loud.normGainLin=1;
+      loud.state=(e&&e.gesture)?'pendingGesture':'unavailable';
+      updateLoudRow();
+    }));
+  }else{
+    await wait30(analyzeLoudness(loud.file));
+  }
+  applyAudioParams();
+}
 
 /* ---- plano B: medição por amostragem (arquivo grande / decode falhou) ----
    Um segundo elemento de vídeo (mesmo arquivo, invisível) toca trechos
@@ -1010,6 +1088,7 @@ async function measureBySampling(token){
   const nodes=await ensureSampleChain();
   if(token!==loud.token) return;
   if(ac.state!=='running') throw gestureError();
+  const sig=cfgSignature(cfg);
   applySampleParams();
   if(sampleVid.dataset.url!==fileUrl){
     sampleVid.dataset.url=fileUrl; sampleVid.src=fileUrl; sampleVid.load();
@@ -1057,6 +1136,7 @@ async function measureBySampling(token){
   const peakDb=peak>0?20*Math.log10(peak)+1.5:-Infinity;
   loud.normGainDb=computeNormGainDb(mt.lufs,peakDb);
   loud.normGainLin=Math.pow(10,loud.normGainDb/20);
+  loud.cfgSig=sig;
   loud.state='ready';
   updateLoudRow(); applyAudioParams();
 }
@@ -1103,7 +1183,7 @@ fileInput.addEventListener('change',()=>{
 function loadVideo(f){
   loud.file=f; loud.state='idle'; loud.origLufs=null; loud.treatedLufs=null;
   loud.normGainDb=0; loud.normGainLin=1; loud.token++;
-  loud.mode=null; loud.sampled=false; loud.buffer=null;
+  loud.mode=null; loud.sampled=false; loud.buffer=null; loud.cfgSig=null;
   if(sampleVid) sampleVid.pause();
   vid.pause();
   if(fileUrl) URL.revokeObjectURL(fileUrl);
@@ -1139,16 +1219,24 @@ vid.addEventListener('error',()=>{
 /* ---------------- transporte da prévia ---------------- */
 const ICON_PLAY='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>';
 const ICON_PAUSE='<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
-$('playBtn').innerHTML=ICON_PLAY;
-$('playBtn').onclick=async()=>{
-  if(exporting||!hasVideo) return;
+function syncPlayIcons(){
+  const icon=vid.paused?ICON_PLAY:ICON_PAUSE;
+  $('playBtn').innerHTML=icon; $('sheetPlayBtn').innerHTML=icon;
+}
+syncPlayIcons();
+async function togglePlay(){
+  if(exporting) return;
+  if(!hasVideo){ toast('Escolha um vídeo primeiro.'); return; }
   await initAudio();
   if(vid.paused){ try{ await vid.play(); }catch(e){ toast('Não consegui tocar este vídeo.'); } }
   else vid.pause();
-};
-vid.addEventListener('play',()=>$('playBtn').innerHTML=ICON_PAUSE);
-vid.addEventListener('pause',()=>$('playBtn').innerHTML=ICON_PLAY);
-vid.addEventListener('ended',()=>{ if(!exporting) $('playBtn').innerHTML=ICON_PLAY; });
+  syncPlayIcons();
+}
+$('playBtn').onclick=togglePlay;
+$('sheetPlayBtn').onclick=togglePlay;
+vid.addEventListener('play',syncPlayIcons);
+vid.addEventListener('pause',syncPlayIcons);
+vid.addEventListener('ended',()=>{ if(!exporting) syncPlayIcons(); });
 let seeking=false;
 $('seek').addEventListener('input',e=>{ seeking=true;
   if(isFinite(vid.duration)) vid.currentTime=vid.duration*Number(e.target.value)/1000; });
@@ -1203,6 +1291,7 @@ function exportTransition(state,event){
 }
 // exportacao-estado-fim
 let recorder=null,chunks=[],resultBlob=null,resultUrl=null,resultName='',resultFile=null,
+    exportCfgSnapshot=null,exportLoudSnapshot=null;
     wakeLock=null,exportCancelled=false,drawRaf=0,exportStartedAt=0,
     exportState='idle',exportLive=false,lastFrameMediaTime=-1,lastFrameAt=0,
     stallNotified=false,lastMediaSessionPct=-1;
@@ -1331,22 +1420,35 @@ $('pipBtn').onclick=async()=>{
 $('treatBtn').onclick=async()=>{
   if(exporting||!hasVideo) return;
   closeSheet();
-  // permissão de notificação pedida no gesto; negar não impede o tratamento
-  if('Notification' in window&&Notification.permission==='default')
-    Notification.requestPermission().catch(()=>{});
-  await initAudio();
-  if(cfg.normalize&&(loud.state==='measuring'||loud.state==='pendingGesture')&&loud.pending){
-    toast('Medindo o volume antes de tratar…');
-    await Promise.race([loud.pending,
-      new Promise(ok=>setTimeout(ok,30000))]); // não trava para sempre
-    applyAudioParams();
+  // foto dos ajustes da tela neste toque: é ela que vale do começo ao fim
+  // do salvamento (prévia, caminho rápido, tradicional e tela de resultado),
+  // mesmo que algo tente mudar os controles no meio do caminho
+  const cfgExport={...cfg}; exportCfgSnapshot=cfgExport;
+  exporting=true; // trava preset/sliders já na preparação
+  $('treatBtn').disabled=true;
+  let normGainExport=1, loudExport=null;
+  try{
+    // permissão de notificação pedida no gesto; negar não impede o tratamento
+    if('Notification' in window&&Notification.permission==='default')
+      Notification.requestPermission().catch(()=>{});
+    await initAudio();
+    await ensureLoudnessCurrent(cfgExport);
+    normGainExport=cfgExport.normalize?loud.normGainLin:1;
+    loudExport={state:loud.state,treatedLufs:loud.treatedLufs,
+      normGainDb:loud.normGainDb};
+    exportLoudSnapshot=loudExport;
+  }catch(e){
+    exporting=false; $('treatBtn').disabled=!hasVideo;
+    toast('Não consegui preparar o tratamento. Tente de novo.');
+    return;
   }
-  exporting=true; exportCancelled=false; exportLive=false;
+  exportCancelled=false; exportLive=false;
   exportState='idle'; setExportState('start'); stallNotified=false;
   setAB(true);                       // exporta sempre o tratado
+  applyAudioParams(cfgExport,normGainExport);
   vid.pause();
   monitorGain.gain.value=0;          // sem som no alto-falante durante o processo
-  $('treatBtn').disabled=true; $('playBtn').disabled=true; $('seek').disabled=true;
+  $('playBtn').disabled=true; $('seek').disabled=true;
   $('progressOverlay').classList.add('on');
   $('pipBtn').classList.remove('on');
   progHint('');
@@ -1359,12 +1461,12 @@ $('treatBtn').onclick=async()=>{
   // algo falhar no meio, cai para o caminho tradicional (tempo real + PiP)
   // sem perder o vídeo dele. Cancelar não cai para o tradicional.
   try{
-    const fast=await tryFastExport();
+    const fast=await tryFastExport(cfgExport,normGainExport);
     if(exportCancelled){ finishExportUI(); toast('Tratamento cancelado. Nada foi salvo.'); return; }
     if(fast){
       setExportState('done');
       finishExportUI();
-      showResult(fast.blob,'mp4',fast.durMs,fast.label);
+      showResult(fast.blob,'mp4',fast.durMs,fast.label,cfgExport,loudExport);
       return;
     }
   }catch(e){
@@ -1377,11 +1479,12 @@ $('treatBtn').onclick=async()=>{
     toast('Este navegador não grava vídeo (MediaRecorder). Use o Chrome atualizado.');
     return;
   }
-  await startLegacyExport();
+  await startLegacyExport(cfgExport,normGainExport);
 };
 /* caminho tradicional (v5): tempo real, canvas + MediaRecorder, janelinha
    flutuante e pausa limpa. Continua intacto como reserva do caminho rápido. */
-async function startLegacyExport(){
+async function startLegacyExport(cfgExport,normGainExport){
+  applyAudioParams(cfgExport,normGainExport); // cadeia ao vivo nos ajustes da foto
   $('progMsg').textContent='O tratamento acontece em tempo real, no seu celular, e leva o tempo do vídeo. Para usar outros apps enquanto isso, toque na janelinha flutuante: o vídeo continua tratando numa janelinha por cima dos outros apps. Não feche o app e não bloqueie a tela.';
   $('pipBtn').classList.toggle('on',pipSupported());
   progHint(pipSupported()?'':'Este aparelho não abriu a janelinha flutuante: fique nesta tela até terminar.');
@@ -1506,9 +1609,11 @@ async function onExportStop(){
   const durMs=isFinite(vid.duration)&&vid.duration>0?vid.duration*1000:elapsedMs;
   const blob=await fixRecordedDuration(new Blob(chunks,{type}),type,durMs);
   chunks=[];
-  showResult(blob,ext,durMs,'voz tratada no preset aplicado');
+  showResult(blob,ext,durMs,'voz tratada no preset aplicado',
+    exportCfgSnapshot,exportLoudSnapshot);
 }
-function showResult(blob,ext,durMs,label){
+function showResult(blob,ext,durMs,label,cfgUse,loudUse){
+  cfgUse=cfgUse||cfg; loudUse=loudUse||loud;
   // MIME base, sem ";codecs=...": com o parâmetro de codec o Android recusa
   // o arquivo no navigator.share/canShare (lição do RostoNoCanto).
   const type=ext==='mp4'?'video/mp4':'video/webm';
@@ -1521,9 +1626,9 @@ function showResult(blob,ext,durMs,label){
   $('resultVideo').src=resultUrl;
   $('resultInfo').textContent=resultName+' • '+(resultBlob.size/1048576).toFixed(1)+
     ' MB • '+fmtTime(durMs/1000)+' • '+label+
-    (cfg.normalize&&loud.state==='ready'
-      ? ' • volume ≈ '+Math.round(loud.treatedLufs+loud.normGainDb+
-          20*Math.log10(cfg.volume/100))+' LUFS' : '');
+    (cfgUse.normalize&&loudUse.state==='ready'
+      ? ' • volume ≈ '+Math.round(loudUse.treatedLufs+loudUse.normGainDb+
+          20*Math.log10(cfgUse.volume/100))+' LUFS' : '');
   // limite do Chrome para compartilhar arquivo direto do app: 50 MiB no
   // total (kMaxSharedFileBytes no Chromium). O canShare NÃO avisa disso:
   // ele diz que pode e o share() recusa com NotAllowedError — foi o que
@@ -2107,7 +2212,7 @@ function colorSpaceFromDesc(desc){
     fullRange:!!colr.full_range_flag};
 }
 
-async function tryFastExport(){
+async function tryFastExport(cfgExport,normGainExport){
   const file=loud.file;
   if(!file||!hasVideo) return null;
   const head=new Uint8Array(await file.slice(0,12).arrayBuffer());
@@ -2179,7 +2284,8 @@ async function tryFastExport(){
     :'Imagem reencodada na mesma resolução e bitrate; áudio tratado.');
   try{
     return await runFastPipeline({file,vt,at,vSamples,aSamples,vEdit,aEdit,
-      rotation,duration,choice,outW,outH,fps,vbps,descOffsetCorrection});
+      rotation,duration,choice,outW,outH,fps,vbps,descOffsetCorrection,
+      cfgExport,normGainExport});
   }finally{ fastExporting=false; }
   }finally{ fastExporting=false; }
 }
@@ -2317,10 +2423,12 @@ async function runFastPipeline(o){
     const buf=off.createBuffer(channels,frames,rate);
     for(let ch=0;ch<channels;ch++) buf.copyToChannel(chanData[ch],ch);
     const src=off.createBufferSource(); src.buffer=buf;
-    const v=chainValues(cfg);
+    const cfgUse=o.cfgExport||cfg;
+    const v=chainValues(cfgUse);
     src.connect(await buildOfflineChain(off,channels,{
-      finalGain:v.makeup*(cfg.volume/100),
-      normGain:cfg.normalize?loud.normGainLin:1,limiter:true}));
+      finalGain:v.makeup*(cfgUse.volume/100),
+      normGain:cfgUse.normalize?(o.normGainExport!=null?o.normGainExport:loud.normGainLin):1,
+      limiter:true},cfgUse));
     src.start();
     const rendered=await off.startRendering();
     const out=[];
